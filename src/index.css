@@ -1,0 +1,85 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;750;800;900&family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import "tailwindcss";
+
+@variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* Redefine Indigo tailwind utilities to a luxurious cream & bronze-gold scale */
+  --color-indigo-50: #FAF8F5; /* Warm premium ivory cream */
+  --color-indigo-100: #F4EFEA; /* Light champagne stone */
+  --color-indigo-200: #EADCD0; /* Oatmeal */
+  --color-indigo-300: #D8C4B0;
+  --color-indigo-400: #C2A383; /* Soft light gold */
+  --color-indigo-500: #B59A7A; /* Primary Elegant Bronze Gold */
+  --color-indigo-600: #9E8360; /* Antique Brushed Gold */
+  --color-indigo-700: #7E6649;
+  --color-indigo-750: #6D563D;
+  --color-indigo-800: #5D4833;
+  --color-indigo-850: #1C1916;
+  --color-indigo-900: #26211C;
+  --color-indigo-950: #151210;
+
+  /* Redefine Emerald tailwind utilities to a sophisticated soft sage / dark forest green scale */
+  --color-emerald-50: #F3F5F4;
+  --color-emerald-100: #E2E8E5;
+  --color-emerald-250: #C1D0C9;
+  --color-emerald-400: #698E7F; /* Refined sage */
+  --color-emerald-600: #4B6E60; /* Soft rich forest */
+  --color-emerald-700: #3D5A4E;
+  --color-emerald-950: #0E1613;
+
+  /* Redefine Slate or other default colors slightly to warm editorial tones */
+  --color-slate-50: #FAF9F6; /* Alabaster */
+  --color-slate-100: #F4F3EE; /* Pale Stone */
+  --color-slate-200: #EAEADF; 
+}
+
+/* Custom gorgeous scrollbar */
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-none {
+  -ms-overflow-style: none;  /* IE and Edge */
+  scrollbar-width: none;  /* Firefox */
+}
+
+/* Custom smooth list transitions */
+.listing-transition {
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes slideDownPush {
+  0% {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+  15% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  85% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+}
+
+.push-notification-banner {
+  animation: slideDownPush 5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Disable number-input spinner pointing up and down from all inputs */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
