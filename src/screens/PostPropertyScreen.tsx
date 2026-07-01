@@ -1,5 +1,5 @@
 // src/screens/PostPropertyScreen.tsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -46,6 +46,12 @@ export default function PostPropertyScreen() {
   const [loading, setLoading] = useState(false);
   const [upgrading, setUpgrading] = useState(false);
 
+  // ---- Force re‑render when user changes ----
+  const [forceUpdate, setForceUpdate] = useState(0);
+  useEffect(() => {
+    setForceUpdate(prev => prev + 1);
+  }, [user]);
+
   // ---- Form state ----
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -68,20 +74,19 @@ export default function PostPropertyScreen() {
   const [termsAgreed, setTermsAgreed] = useState(false);
   const [confirmAccurate, setConfirmAccurate] = useState(false);
 
-  // ---- Penalty calculation ----
+  // ---- Penalty ----
   const calcPenalty = () => {
     const price = parseFloat(pricePerMonth) || 0;
     const comm = calculateCommission(price);
-    const total = price + comm.commission;
-    return total;
+    return price + comm.commission * 2;
   };
 
   const getRequiredSections = () => {
     const list: { key: string; label: string; min: number; description: string }[] = [
-      { key: 'overall', label: 'Overall property photos', min: 2, description: 'At least 2 overall photos of the place' },
+      { key: 'overall', label: 'Overall property photos', min: 2, description: 'At least 2 overall photos' },
     ];
-    if (Number(kitchen) > 0) list.push({ key: 'kitchen', label: 'Kitchen', min: 1, description: 'At least 1 photo of the kitchen' });
-    if (Number(livingRoom) > 0) list.push({ key: 'living_room', label: 'Living room', min: 1, description: 'At least 1 photo of the living room' });
+    if (Number(kitchen) > 0) list.push({ key: 'kitchen', label: 'Kitchen', min: 1, description: 'At least 1 photo of kitchen' });
+    if (Number(livingRoom) > 0) list.push({ key: 'living_room', label: 'Living room', min: 1, description: 'At least 1 photo of living room' });
     const beds = bedrooms === '' ? 0 : Number(bedrooms);
     for (let i = 1; i <= beds; i++) list.push({ key: `bedroom_${i}`, label: `Bedroom ${i}`, min: 1, description: `At least 1 photo of Bedroom ${i}` });
     const baths = bathrooms === '' ? 0 : Number(bathrooms);
@@ -114,6 +119,7 @@ export default function PostPropertyScreen() {
     try {
       await updateProfile({ role: 'landlord' });
       Alert.alert('✅ Success', 'You are now a landlord!');
+      // The component will re‑render because user updates
     } catch (err) {
       Alert.alert('Error', 'Failed to upgrade.');
     } finally {
@@ -129,6 +135,14 @@ export default function PostPropertyScreen() {
     if (!city) { Alert.alert('Error', 'City is required'); return; }
     if (!address) { Alert.alert('Error', 'Address is required'); return; }
 
+    if (!user?.is_profile_complete) {
+      Alert.alert('Verification Required', 'Complete your profile first.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Go to Profile', onPress: () => navigation.navigate('Profile' as never) },
+      ]);
+      return;
+    }
+
     const requiredSections = getRequiredSections();
     for (const sec of requiredSections) {
       const imgs = sectionImages[sec.key] || [];
@@ -139,7 +153,7 @@ export default function PostPropertyScreen() {
     }
 
     if (!policyAgreed || !termsAgreed || !confirmAccurate) {
-      Alert.alert('Error', 'Please confirm all terms and conditions.');
+      Alert.alert('Error', 'Please confirm all terms.');
       return;
     }
 
@@ -157,13 +171,11 @@ export default function PostPropertyScreen() {
       formData.append('kitchen', String(kitchen || 0));
       formData.append('living_room', String(livingRoom || 0));
       formData.append('category', category || 'Apartment');
-      // Status will be 'pending' by default (simulate)
       const labels: string[] = [];
       requiredSections.forEach(sec => {
         const imgs = sectionImages[sec.key] || [];
         imgs.forEach(uri => {
-          const uriParts = uri.split('.');
-          const ext = uriParts[uriParts.length - 1];
+          const ext = uri.split('.').pop() || 'jpg';
           formData.append('uploaded_images', {
             uri,
             name: `photo_${Date.now()}.${ext}`,
@@ -176,7 +188,6 @@ export default function PostPropertyScreen() {
 
       await api.createListing(formData);
       Alert.alert('Success', 'Property posted! Pending admin approval.');
-      // Reset
       setTitle('');
       setDescription('');
       setPricePerMonth('');
@@ -192,7 +203,6 @@ export default function PostPropertyScreen() {
       setPolicyAgreed(false);
       setTermsAgreed(false);
       setConfirmAccurate(false);
-      // Navigate to MyListings (profile tab)
       navigation.navigate('MyListings' as never);
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Failed to post.');
@@ -201,31 +211,25 @@ export default function PostPropertyScreen() {
     }
   };
 
-  // ---- If customer, upgrade ----
+  // ---- If customer, show upgrade screen ----
   if (!isLandlord) {
     return (
       <View style={[commonStyles.container, isDarkMode && commonStyles.containerDark]}>
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={[styles.iconContainer, isDarkMode && styles.iconContainerDark]}>
-            <Ionicons name="sparkles" size={40} color="#B59A7A" />
+            <Ionicons name="sparkles" size={24} color="#B59A7A" />
           </View>
           <Text style={[styles.title, isDarkMode && styles.titleDark]}>Unlock Host Privileges</Text>
           <Text style={[styles.subtitle, isDarkMode && styles.subtitleDark]}>
             Post your residential properties, villas, or cozy apartments in prime areas of Addis Ababa to start receiving bookings today.
           </Text>
           <View style={styles.checklist}>
-            <View style={styles.checkItem}>
-              <Ionicons name="checkmark-circle" size={20} color="#B59A7A" />
-              <Text style={[styles.checkText, isDarkMode && styles.checkTextDark]}>Zero entry listing fee</Text>
-            </View>
-            <View style={styles.checkItem}>
-              <Ionicons name="checkmark-circle" size={20} color="#B59A7A" />
-              <Text style={[styles.checkText, isDarkMode && styles.checkTextDark]}>Immediate Chapa payment transfers</Text>
-            </View>
-            <View style={styles.checkItem}>
-              <Ionicons name="checkmark-circle" size={20} color="#B59A7A" />
-              <Text style={[styles.checkText, isDarkMode && styles.checkTextDark]}>Automatic coordinate verification safety</Text>
-            </View>
+            {['Zero entry listing fee', 'Immediate Chapa payment transfers', 'Automatic coordinate verification safety'].map(item => (
+              <View key={item} style={styles.checkItem}>
+                <Ionicons name="checkmark-circle" size={20} color="#B59A7A" />
+                <Text style={[styles.checkText, isDarkMode && styles.checkTextDark]}>{item}</Text>
+              </View>
+            ))}
           </View>
           <TouchableOpacity style={styles.upgradeButton} onPress={handleUpgrade} disabled={upgrading}>
             {upgrading ? <ActivityIndicator color="#fff" /> : <Text style={styles.upgradeButtonText}>Become a Landlord Host (Instant Setup) →</Text>}
@@ -240,6 +244,7 @@ export default function PostPropertyScreen() {
     <KeyboardAvoidingView
       style={[commonStyles.container, isDarkMode && commonStyles.containerDark]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      key={forceUpdate} // force remount when user changes
     >
       <ScrollView contentContainerStyle={styles.formContent} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
@@ -256,7 +261,7 @@ export default function PostPropertyScreen() {
           <Text style={[styles.label, isDarkMode && styles.labelDark]}>Listing Title *</Text>
           <TextInput
             style={[commonStyles.input, isDarkMode && commonStyles.inputDark]}
-            placeholder="e.g. Modern Sunset Apartment in Bole near Mall"
+            placeholder="e.g. Modern Sunset Apartment"
             placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
             value={title}
             onChangeText={setTitle}
@@ -264,7 +269,7 @@ export default function PostPropertyScreen() {
           <Text style={[styles.label, isDarkMode && styles.labelDark]}>Listing Description *</Text>
           <TextInput
             style={[commonStyles.input, styles.textArea, isDarkMode && commonStyles.inputDark]}
-            placeholder="Describe accessibilities, security system, generator capability..."
+            placeholder="Describe the property..."
             placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
             multiline
             numberOfLines={3}
@@ -287,7 +292,7 @@ export default function PostPropertyScreen() {
 
         {/* Photos */}
         <View style={[styles.section, isDarkMode && styles.sectionDark]}>
-          <Text style={[styles.sectionTitle, isDarkMode && styles.sectionTitleDark]}>📸 Room-by-room Property Images *</Text>
+          <Text style={[styles.sectionTitle, isDarkMode && styles.sectionTitleDark]}>📸 Room-by-room Photos *</Text>
           {getRequiredSections().map(sec => {
             const imgs = sectionImages[sec.key] || [];
             const isComplete = imgs.length >= sec.min;
@@ -402,7 +407,7 @@ export default function PostPropertyScreen() {
               <Text style={[styles.label, isDarkMode && styles.labelDark]}>Detailed Address *</Text>
               <TextInput
                 style={[commonStyles.input, isDarkMode && commonStyles.inputDark]}
-                placeholder="e.g. Near Bole Medhanialem, Block 4"
+                placeholder="e.g. Near Bole Medhanialem"
                 placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
                 value={address}
                 onChangeText={setAddress}
@@ -419,15 +424,15 @@ export default function PostPropertyScreen() {
           />
         </View>
 
-        {/* Warning with penalty calculation */}
+        {/* Penalty warning */}
         <View style={[styles.warningCard, isDarkMode && styles.warningCardDark]}>
           <Ionicons name="warning" size={16} color="#E11D48" />
-          <Text style={[styles.warningTitle, isDarkMode && styles.warningTitleDark]}>Misleading Photo Penalty Warning</Text>
+          <Text style={[styles.warningTitle, isDarkMode && styles.warningTitleDark]}>Misleading Photo Penalty</Text>
           <Text style={[styles.warningDesc, isDarkMode && styles.warningDescDark]}>
-            You are responsible for the accuracy of your listing. If a customer requests a refund due to misleading photos, you will be charged the full amount the customer paid (including commission).
+            You are liable for full refund + 2× commission if photos mislead.
           </Text>
           <Text style={[styles.warningPenalty, isDarkMode && styles.warningPenaltyDark]}>
-            Estimated Penalty: 100% of listing price + commission = {calcPenalty().toLocaleString()} ETB
+            Estimated Penalty: {calcPenalty().toLocaleString()} ETB
           </Text>
         </View>
 
@@ -438,25 +443,23 @@ export default function PostPropertyScreen() {
               {policyAgreed && <Ionicons name="checkmark" size={12} color="#fff" />}
             </View>
             <Text style={[styles.checkboxLabel, isDarkMode && styles.checkboxLabelDark]}>
-              I understand the refund policy (liable for full refund + commission if photos mislead). *
+              I understand the refund policy (full refund + 2× commission).
             </Text>
           </TouchableOpacity>
-
           <TouchableOpacity style={styles.checkboxRow} onPress={() => setTermsAgreed(!termsAgreed)}>
             <View style={[styles.checkbox, termsAgreed && styles.checkboxChecked]}>
               {termsAgreed && <Ionicons name="checkmark" size={12} color="#fff" />}
             </View>
             <Text style={[styles.checkboxLabel, isDarkMode && styles.checkboxLabelDark]}>
-              I agree to the Terms & Conditions (including the 3‑day refund policy). *
+              I agree to the Terms & Conditions (3‑day refund policy).
             </Text>
           </TouchableOpacity>
-
           <TouchableOpacity style={styles.checkboxRow} onPress={() => setConfirmAccurate(!confirmAccurate)}>
             <View style={[styles.checkbox, confirmAccurate && styles.checkboxChecked]}>
               {confirmAccurate && <Ionicons name="checkmark" size={12} color="#fff" />}
             </View>
             <Text style={[styles.checkboxLabel, isDarkMode && styles.checkboxLabelDark]}>
-              I confirm my profile information is accurate.
+              I confirm my profile is accurate.
             </Text>
           </TouchableOpacity>
         </View>
@@ -469,7 +472,6 @@ export default function PostPropertyScreen() {
   );
 }
 
-// Styles – only unique ones (most are the same as before)
 const styles = StyleSheet.create({
   scrollContent: { padding: 24, alignItems: 'center', justifyContent: 'center', flexGrow: 1 },
   iconContainer: { width: 72, height: 72, borderRadius: 36, backgroundColor: '#FDEBD0', alignItems: 'center', justifyContent: 'center', marginBottom: 16 },

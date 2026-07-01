@@ -11,8 +11,6 @@ import {
   StyleSheet,
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -27,7 +25,7 @@ interface RefundRequestModalProps {
     title: string;
     image?: string;
     amount: number;
-    type: 'booking'; // only booking now
+    type: 'booking';
     landlordId?: string;
     landlordName?: string;
   };
@@ -48,29 +46,7 @@ export const RefundRequestModal: React.FC<RefundRequestModalProps> = ({
   const [submittedStatus, setSubmittedStatus] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // --- Simulated photo (demo) ---
-  const handleAddSimulatedPhoto = (type: 'misleading' | 'reality') => {
-    const sampleMisleading = [
-      'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=400&q=80',
-      'https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=400&q=80',
-      'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=400&q=80',
-    ];
-    const sampleReality = [
-      'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=400&q=80',
-      'https://images.unsplash.com/photo-1585412727339-54e4bae3bbf9?auto=format&fit=crop&w=400&q=80',
-      'https://images.unsplash.com/photo-1536376072261-38c75010e6c9?auto=format&fit=crop&w=400&q=80',
-    ];
-    if (type === 'misleading') {
-      const nextImg = sampleMisleading[misleadingPhotos.length % sampleMisleading.length];
-      setMisleadingPhotos([...misleadingPhotos, nextImg]);
-    } else {
-      const nextImg = sampleReality[realityPhotos.length % sampleReality.length];
-      setRealityPhotos([...realityPhotos, nextImg]);
-    }
-    setErrorMsg(null);
-  };
-
-  // --- Real image picker ---
+  // --- Real image picker (golden) ---
   const pickImage = async (type: 'misleading' | 'reality') => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
@@ -79,7 +55,7 @@ export const RefundRequestModal: React.FC<RefundRequestModalProps> = ({
     }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      allowsEditing: true,
+      allowsEditing: false, // no crop
       quality: 0.7,
     });
     if (!result.canceled && result.assets[0].uri) {
@@ -270,20 +246,20 @@ export const RefundRequestModal: React.FC<RefundRequestModalProps> = ({
                     ))}
                     <View style={styles.photoActions}>
                       <TouchableOpacity
-                        style={[styles.photoAction, isDarkMode && styles.photoActionDark, { borderColor: '#FECACA' }]}
+                        style={[styles.photoAction, isDarkMode && styles.photoActionDark]}
                         onPress={() => handleAddSimulatedPhoto('misleading')}
                       >
-                        <Feather name="image" size={14} color="#E11D48" />
-                        <Text style={[styles.photoActionText, { color: '#E11D48' }, isDarkMode && styles.photoActionTextDark]}>
+                        <Feather name="image" size={14} color="#B59A7A" />
+                        <Text style={[styles.photoActionText, { color: '#B59A7A' }, isDarkMode && styles.photoActionTextDark]}>
                           Simulate
                         </Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        style={[styles.photoAction, isDarkMode && styles.photoActionDark, { borderColor: '#E5E7EB' }]}
+                        style={[styles.photoAction, isDarkMode && styles.photoActionDark]}
                         onPress={() => pickImage('misleading')}
                       >
-                        <Feather name="upload" size={14} color={isDarkMode ? '#808090' : '#6B7280'} />
-                        <Text style={[styles.photoActionText, { color: '#6B7280' }, isDarkMode && styles.photoActionTextDark]}>
+                        <Feather name="upload" size={14} color="#B59A7A" />
+                        <Text style={[styles.photoActionText, { color: '#B59A7A' }, isDarkMode && styles.photoActionTextDark]}>
                           Upload
                         </Text>
                       </TouchableOpacity>
@@ -312,20 +288,20 @@ export const RefundRequestModal: React.FC<RefundRequestModalProps> = ({
                     ))}
                     <View style={styles.photoActions}>
                       <TouchableOpacity
-                        style={[styles.photoAction, isDarkMode && styles.photoActionDark, { borderColor: '#A7F3D0' }]}
+                        style={[styles.photoAction, isDarkMode && styles.photoActionDark]}
                         onPress={() => handleAddSimulatedPhoto('reality')}
                       >
-                        <Feather name="image" size={14} color="#10B981" />
-                        <Text style={[styles.photoActionText, { color: '#10B981' }, isDarkMode && styles.photoActionTextDark]}>
+                        <Feather name="image" size={14} color="#B59A7A" />
+                        <Text style={[styles.photoActionText, { color: '#B59A7A' }, isDarkMode && styles.photoActionTextDark]}>
                           Simulate
                         </Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        style={[styles.photoAction, isDarkMode && styles.photoActionDark, { borderColor: '#E5E7EB' }]}
+                        style={[styles.photoAction, isDarkMode && styles.photoActionDark]}
                         onPress={() => pickImage('reality')}
                       >
-                        <Feather name="upload" size={14} color={isDarkMode ? '#808090' : '#6B7280'} />
-                        <Text style={[styles.photoActionText, { color: '#6B7280' }, isDarkMode && styles.photoActionTextDark]}>
+                        <Feather name="upload" size={14} color="#B59A7A" />
+                        <Text style={[styles.photoActionText, { color: '#B59A7A' }, isDarkMode && styles.photoActionTextDark]}>
                           Upload
                         </Text>
                       </TouchableOpacity>
@@ -335,22 +311,11 @@ export const RefundRequestModal: React.FC<RefundRequestModalProps> = ({
 
                 {/* Actions */}
                 <View style={styles.actions}>
-                  <TouchableOpacity
-                    style={[styles.cancelButton, isDarkMode && styles.cancelButtonDark]}
-                    onPress={onClose}
-                  >
+                  <TouchableOpacity style={[styles.cancelButton, isDarkMode && styles.cancelButtonDark]} onPress={onClose}>
                     <Text style={[styles.cancelButtonText, isDarkMode && styles.cancelButtonTextDark]}>Cancel</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[styles.submitButton, submitting && styles.submitButtonDisabled, isDarkMode && styles.submitButtonDark]}
-                    onPress={handleSubmit}
-                    disabled={submitting}
-                  >
-                    {submitting ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <Text style={styles.submitButtonText}>Submit Dispute →</Text>
-                    )}
+                  <TouchableOpacity style={[styles.submitButton, submitting && styles.submitButtonDisabled, isDarkMode && styles.submitButtonDark]} onPress={handleSubmit} disabled={submitting}>
+                    {submitting ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.submitButtonText}>Submit Dispute →</Text>}
                   </TouchableOpacity>
                 </View>
               </>
@@ -705,18 +670,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderStyle: 'dashed',
     backgroundColor: '#F9FAFB',
+    borderColor: '#B59A7A',      // golden
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,
   },
   photoActionDark: {
     backgroundColor: '#1A1A24',
+    borderColor: '#2A2A3A',
   },
   photoActionText: {
     fontSize: 8,
     fontWeight: 'bold',
     textTransform: 'uppercase',
     marginTop: 2,
+    color: '#B59A7A',            // golden text
   },
   photoActionTextDark: {
     color: '#B0B0C0',

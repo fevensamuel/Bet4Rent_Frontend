@@ -43,7 +43,7 @@ export default function ProfileCompletionScreen({
     if (user?.id_back) setIdBackUrl(user.id_back);
   }, [user]);
 
-  // ---- ID picker (no crop, golden theme) ----
+  // ---- ID picker (golden, no crop) ----
   const pickIDDocument = async (side: 'front' | 'back') => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
@@ -52,12 +52,12 @@ export default function ProfileCompletionScreen({
     }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      allowsEditing: false, // no crop
+      allowsEditing: false,
       quality: 0.7,
     });
     if (!result.canceled && result.assets[0].uri) {
       setUploading(side);
-      // Simulate upload delay for UX
+      // Simulate upload (or real upload – here we just set the URI)
       setTimeout(() => {
         if (side === 'front') setIdFrontUrl(result.assets[0].uri);
         else setIdBackUrl(result.assets[0].uri);
@@ -66,7 +66,7 @@ export default function ProfileCompletionScreen({
     }
   };
 
-  // ---- Camera (optional) ----
+  // ---- Camera (optional, golden logic) ----
   const takePhoto = async (side: 'front' | 'back') => {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
     if (status !== 'granted') {
@@ -87,6 +87,7 @@ export default function ProfileCompletionScreen({
     }
   };
 
+  // ---- Handle submit (unchanged) ----
   const handleSubmit = async () => {
     setLocalError(null);
 

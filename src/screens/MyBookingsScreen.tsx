@@ -13,18 +13,20 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Feather } from '@expo/vector-icons';
+import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { Booking } from '../types';
 import { api } from '../services/api';
 import { RefundRequestModal } from '../components/RefundRequestModal';
-import { commonStyles } from '../styles/common';
 
 export default function MyBookingsScreen() {
   const navigation = useNavigation();
+  const { user } = useAuth();
   const { isDarkMode } = useTheme();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
   const [refundItem, setRefundItem] = useState<any | null>(null);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   const fetchBookings = async () => {
     try {
@@ -33,6 +35,7 @@ export default function MyBookingsScreen() {
       setBookings(data);
     } catch (e) {
       console.error('Error fetching bookings', e);
+      Alert.alert('Error', 'Failed to load bookings.');
     } finally {
       setLoading(false);
     }
@@ -58,38 +61,72 @@ export default function MyBookingsScreen() {
     return diffDays <= 3;
   };
 
+  // ---- Cancel Booking (real API) ----
+  const handleCancelBooking = async (booking: any) => {
+    const total = booking.total_amount || 0;
+    const commission = booking.customer_commission || booking.commission_amount || 0;
+    const refund = total - (commission * 2);
+    Alert.alert(
+      'Cancel Booking',
+      `You will receive a refund of ${refund.toLocaleString()} ETB (deducting 2× commission). This request requires admin approval.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Request Cancellation',
+          onPress: async () => {
+            setActionLoading(booking.id);
+            try {
+              const response = await api.cancelBooking(booking.id);
+              Alert.alert('Success', response.message || 'Cancellation request submitted for admin approval.');
+              await fetchBookings();
+            } catch (err: any) {
+              Alert.alert('Error', err?.response?.data?.error || 'Failed to request cancellation.');
+            } finally {
+              setActionLoading(null);
+            }
+          },
+        },
+      ]
+    );
+  };
+
   return (
-    <View style={[commonStyles.container, isDarkMode && commonStyles.containerDark]}>
-      <View style={[commonStyles.header, isDarkMode && commonStyles.headerDark]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={commonStyles.backButton}>
-          <Feather name="arrow-left" size={20} color={isDarkMode ? '#B0B0C0' : '#6B7280'} />
+    <View style={[styles.container, isDarkMode && styles.containerDark]}>
+      {/* Header */}
+      <View style={[styles.header, isDarkMode && styles.headerDark]}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+          <Feather name="arrow-left" size={20} color={isDarkMode ? '#F0F0F5' : '#6B7280'} />
         </TouchableOpacity>
-        <View style={commonStyles.headerTitleContainer}>
-          <Text style={[commonStyles.headerTitle, isDarkMode && commonStyles.headerTitleDark]}>My Bookings</Text>
-          <Text style={[commonStyles.headerSubtitle, isDarkMode && commonStyles.headerSubtitleDark]}>Rent & Booking History Logs</Text>
+        <View style={styles.headerTitleContainer}>
+          <Text style={[styles.headerTitle, isDarkMode && styles.headerTitleDark]}>My Bookings</Text>
+          <Text style={[styles.headerSubtitle, isDarkMode && styles.headerSubtitleDark]}>Rent & Booking History Logs</Text>
         </View>
-        <TouchableOpacity onPress={fetchBookings} style={commonStyles.refreshButton}>
-          <Feather name="refresh-cw" size={16} color={loading ? '#B59A7A' : (isDarkMode ? '#B0B0C0' : '#6B7280')} />
+        <TouchableOpacity onPress={fetchBookings} style={styles.refreshButton}>
+          <Feather name="refresh-cw" size={16} color={loading ? '#B59A7A' : (isDarkMode ? '#808090' : '#6B7280')} />
         </TouchableOpacity>
       </View>
 
+      {/* Bookings List */}
       <ScrollView contentContainerStyle={styles.listContainer}>
         {loading ? (
-          <View style={[commonStyles.loadingContainer, isDarkMode && { backgroundColor: '#0A0A0F' }]}>
+          <View style={styles.loadingContainer}>
             <ActivityIndicator size="large" color="#B59A7A" />
-            <Text style={[commonStyles.loadingText, isDarkMode && commonStyles.loadingTextDark]}>Load Bookings...</Text>
+            <Text style={[styles.loadingText, isDarkMode && styles.loadingTextDark]}>Load Bookings...</Text>
           </View>
         ) : bookings.length === 0 ? (
-          <View style={[commonStyles.emptyContainer, isDarkMode && commonStyles.emptyContainerDark]}>
-            <View style={[commonStyles.emptyIconWrapper, isDarkMode && commonStyles.emptyIconWrapperDark]}>
+          <View style={[styles.emptyContainer, isDarkMode && styles.emptyContainerDark]}>
+            <View style={styles.emptyIconWrapper}>
               <Feather name="calendar" size={28} color="#B59A7A" />
             </View>
-            <Text style={[commonStyles.emptyTitle, isDarkMode && commonStyles.emptyTitleDark]}>No Booking History</Text>
-            <Text style={commonStyles.emptySubtitle}>Select verified properties from the home screen to schedule and book directly.</Text>
+            <Text style={[styles.emptyTitle, isDarkMode && styles.emptyTitleDark]}>No Booking History</Text>
+            <Text style={[styles.emptySubtitle, isDarkMode && styles.emptySubtitleDark]}>
+              Select verified properties from the home screen to schedule and book directly.
+            </Text>
           </View>
         ) : (
           bookings.map((booking) => {
             const isPaid = booking.status === 'paid' || booking.status === 'completed';
+            const isCancellationRequested = booking.status === 'cancellation_requested';
             const originalStart = booking.start_date?.split('T')[0] || 'N/A';
             const originalEnd = booking.end_date?.split('T')[0] || 'N/A';
 
@@ -108,11 +145,21 @@ export default function MyBookingsScreen() {
                       </View>
                     )}
                   </View>
-                  <View style={[commonStyles.statusBadge, isPaid ? commonStyles.statusPaid : commonStyles.statusPending]}>
-                    <Text style={commonStyles.statusText}>{booking.status}</Text>
+                  <View
+                    style={[
+                      styles.statusBadge,
+                      isPaid ? styles.statusPaid : styles.statusPending,
+                      isCancellationRequested && styles.statusCancellation,
+                      isDarkMode && styles.statusBadgeDark,
+                    ]}
+                  >
+                    <Text style={[styles.statusText, isDarkMode && styles.statusTextDark]}>
+                      {isCancellationRequested ? 'Cancellation Requested' : booking.status}
+                    </Text>
                   </View>
                 </View>
 
+                {/* Date Range */}
                 <View style={[styles.dateRangeContainer, isDarkMode && styles.dateRangeContainerDark]}>
                   <Feather name="calendar" size={14} color="#B59A7A" />
                   <Text style={[styles.dateRangeText, isDarkMode && styles.dateRangeTextDark]}>
@@ -121,6 +168,7 @@ export default function MyBookingsScreen() {
                   </Text>
                 </View>
 
+                {/* Amount */}
                 <View style={[styles.amountContainer, isDarkMode && styles.amountContainerDark]}>
                   <Text style={[styles.amountLabel, isDarkMode && styles.amountLabelDark]}>Rent + Services Transaction</Text>
                   <Text style={[styles.amountValue, isDarkMode && styles.amountValueDark]}>
@@ -128,32 +176,69 @@ export default function MyBookingsScreen() {
                   </Text>
                 </View>
 
-                {isPaid ? (
+                {/* Actions */}
+                {isPaid && !isCancellationRequested ? (
                   <View style={styles.actionsContainer}>
                     {booking.google_maps_link ? (
-                      <TouchableOpacity style={[styles.mapButton, isDarkMode && styles.mapButtonDark]} onPress={() => handleOpenMaps(booking.google_maps_link)}>
-                        <Text style={styles.mapButtonText}>🗺️ View Location</Text>
+                      <TouchableOpacity
+                        style={[styles.mapButton, isDarkMode && styles.mapButtonDark]}
+                        onPress={() => handleOpenMaps(booking.google_maps_link)}
+                      >
+                        <Text style={[styles.mapButtonText, isDarkMode && styles.mapButtonTextDark]}>🗺️ View Location</Text>
                       </TouchableOpacity>
                     ) : (
-                      <Text style={[styles.noCoordsText, isDarkMode && styles.noCoordsTextDark]}>Coordinates Unavailable for this Listing</Text>
+                      <Text style={[styles.noCoordsText, isDarkMode && styles.noCoordsTextDark]}>
+                        Coordinates Unavailable for this Listing
+                      </Text>
                     )}
 
                     {isWithin3Days(booking.created_at) && (
-                      <TouchableOpacity style={[styles.refundButton, isDarkMode && styles.refundButtonDark]} onPress={() => setRefundItem({
-                        id: booking.id,
-                        title: booking.listing_title,
-                        amount: booking.total_amount,
-                        type: 'booking',
-                        image: booking.listing_image || '',
-                        landlordId: booking.landlord_id || 'landlord-1',
-                        landlordName: 'Dawit Yohannes',
-                      })}>
-                        <Feather name="shield" size={14} color="#E11D48" />
-                        <Text style={styles.refundButtonText}>Request Refund (3-Day Policy)</Text>
+                      <TouchableOpacity
+                        style={[styles.refundButton, isDarkMode && styles.refundButtonDark]}
+                        onPress={() =>
+                          setRefundItem({
+                            id: booking.id,
+                            title: booking.listing_title,
+                            amount: booking.total_amount,
+                            type: 'booking',
+                            image: booking.listing_image || '',
+                            landlordId: booking.landlord_id || 'landlord-1',
+                            landlordName: 'Dawit Yohannes',
+                          })
+                        }
+                      >
+                        <Feather name="shield" size={14} color={isDarkMode ? '#FB7185' : '#E11D48'} />
+                        <Text style={[styles.refundButtonText, isDarkMode && styles.refundButtonTextDark]}>
+                          Request Refund (3-Day Policy)
+                        </Text>
                       </TouchableOpacity>
                     )}
 
-                    <Text style={[styles.coordsUnlocked, isDarkMode && styles.coordsUnlockedDark]}>✓ Navigation Coordinates Unlocked</Text>
+                    {/* Cancel Booking Button */}
+                    <TouchableOpacity
+                      style={[styles.cancelButton, isDarkMode && styles.cancelButtonDark]}
+                      onPress={() => handleCancelBooking(booking)}
+                      disabled={actionLoading === booking.id}
+                    >
+                      {actionLoading === booking.id ? (
+                        <ActivityIndicator size="small" color="#E11D48" />
+                      ) : (
+                        <Text style={[styles.cancelButtonText, isDarkMode && styles.cancelButtonTextDark]}>
+                          ✕ Cancel Booking
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+
+                    <Text style={[styles.coordsUnlocked, isDarkMode && styles.coordsUnlockedDark]}>
+                      ✓ Navigation Coordinates Unlocked
+                    </Text>
+                  </View>
+                ) : isCancellationRequested ? (
+                  <View style={[styles.pendingPaymentContainer, isDarkMode && styles.pendingPaymentContainerDark]}>
+                    <Feather name="clock" size={14} color="#D97706" />
+                    <Text style={[styles.pendingPaymentText, isDarkMode && styles.pendingPaymentTextDark]}>
+                      Cancellation request pending admin approval. You will be notified once processed.
+                    </Text>
                   </View>
                 ) : (
                   <View style={[styles.pendingPaymentContainer, isDarkMode && styles.pendingPaymentContainerDark]}>
@@ -169,6 +254,7 @@ export default function MyBookingsScreen() {
         )}
       </ScrollView>
 
+      {/* Refund Modal */}
       {refundItem && (
         <RefundRequestModal
           isOpen={!!refundItem}

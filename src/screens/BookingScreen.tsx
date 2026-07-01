@@ -1,245 +1,234 @@
-// src/screens/BookingScreen.tsx
+// src/screens/MyBookingsScreen.tsx
 import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
   ScrollView,
+  TouchableOpacity,
   StyleSheet,
-  Alert,
   Image,
   ActivityIndicator,
+  Alert,
+  Linking,
 } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
-import Slider from '@react-native-community/slider';
+import { useNavigation } from '@react-navigation/native';
+import { Feather } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
+import { RefundRequestModal } from '../components/RefundRequestModal';
 import { calculateCommission } from '../utils/commission';
-import { commonStyles } from '../styles/common';
 
-export default function BookingScreen() {
+export default function MyBookingsScreen() {
   const navigation = useNavigation();
-  const route = useRoute();
-  const { isDarkMode } = useTheme();
   const { user } = useAuth();
+  const { isDarkMode } = useTheme();
+  const [bookings, setBookings] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refundItem, setRefundItem] = useState<any | null>(null);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
 
-  // ✅ Get listing from route params
-  const listing = route?.params?.listing;
-
-  // If no listing, go back
-  useEffect(() => {
-    if (!listing || !listing.id) {
-      Alert.alert('Error', 'Property data not found');
-      navigation.goBack();
-    }
-  }, [listing]);
-
-  // Don't render until we have listing
-  if (!listing || !listing.id) {
-    return null;
-  }
-
-  const [months, setMonths] = useState<number>(2);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [termsAgreed, setTermsAgreed] = useState(false);
-  const [confirmAccurate, setConfirmAccurate] = useState(false);
-
-  // Calculate costs
-  const pricePerMonth = listing.price_per_month || 0;
-  const subtotal = pricePerMonth * months;
-  const commissionBreakdown = calculateCommission(subtotal);
-  const commission = Math.round(commissionBreakdown.commission);
-  const commissionPercent = commissionBreakdown.percent;
-  const total = Math.round(commissionBreakdown.total);
-
-  const quickMonths = [2, 3, 4, 6, 12];
-
-  const handleConfirmPay = async () => {
-    if (months < 2 || months > 12) {
-      setError('Selected months must be between 2 and 12');
-      return;
-    }
-    if (!termsAgreed || !confirmAccurate) {
-      setError('Please accept the Terms & Conditions and confirm profile accuracy.');
-      return;
-    }
+  const fetchBookings = async () => {
     try {
       setLoading(true);
-      setError(null);
-      // Create booking
-      const booking = await api.createBooking({
-        listing_id: listing.id,
-        months: months,
-      });
-      // Initiate payment (mock or real)
-      const paymentResponse = await api.initiatePayment(booking.id);
-      // ✅ Navigate to PaymentWebView with checkout URL and booking ID
-      navigation.navigate('PaymentWebView', {
-        checkoutUrl: paymentResponse.checkout_url,
-        bookingId: booking.id,
-        paymentType: 'booking',
-      });
-    } catch (err: any) {
-      setError(err?.message || 'Booking failed');
+      const data = await api.getMyBookings();
+      setBookings(data);
+    } catch (e) {
+      console.error('Error fetching bookings', e);
     } finally {
       setLoading(false);
     }
   };
 
-  return (
-    <ScrollView style={[commonStyles.container, isDarkMode && commonStyles.containerDark]} contentContainerStyle={styles.content}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color={isDarkMode ? '#F0F0F5' : '#1F2937'} />
-        </TouchableOpacity>
-        <View style={styles.headerText}>
-          <Text style={[styles.headerTitle, isDarkMode && styles.headerTitleDark]}>Monthly Rental</Text>
-          <Text style={[styles.headerSubtitle, isDarkMode && styles.headerSubtitleDark]} numberOfLines={1}>
-            {listing.title}
-          </Text>
-        </View>
-      </View>
+  useEffect(() => {
+    fetchBookings();
+  }, []);
 
-      {/* Property Info */}
-      <View style={[styles.card, isDarkMode && styles.cardDark]}>
-        <Image
-          source={{ uri: listing.image_url || 'https://via.placeholder.com/100' }}
-          style={styles.listingImage}
-        />
-        <View style={styles.cardContent}>
-          <View style={[styles.categoryBadge, isDarkMode && styles.categoryBadgeDark]}>
-            <Text style={[styles.categoryBadgeText, isDarkMode && styles.categoryBadgeTextDark]}>{listing.category || 'Property'}</Text>
+  const handleOpenMaps = (url?: string) => {
+    if (url) {
+      Linking.openURL(url).catch(() => Alert.alert('Error', 'Cannot open maps.'));
+    } else {
+      Alert.alert('Unavailable', 'Navigation coordinates are currently unavailable.');
+    }
+  };
+
+  const isWithin3Days = (dateStr?: string) => {
+    if (!dateStr) return true;
+    const created = new Date(dateStr).getTime();
+    const now = Date.now();
+    const diffDays = (now - created) / (1000 * 3600 * 24);
+    return diffDays <= 3;
+  };
+
+ 
+
+  const renderBooking = (booking: any) => {
+    const isPaid = booking.status === 'paid' || booking.status === 'completed';
+    const originalStart = booking.start_date?.split('T')[0] || 'N/A';
+    const originalEnd = booking.end_date?.split('T')[0] || 'N/A';
+    const isCancellable = isPaid && booking.status === 'paid';
+
+    return (
+      <View key={booking.id} style={[styles.bookingCard, isDarkMode && styles.bookingCardDark]}>
+        {/* Header */}
+        <View style={styles.cardHeader}>
+          <View style={styles.cardTitleContainer}>
+            <Text style={[styles.cardTitle, isDarkMode && styles.cardTitleDark]} numberOfLines={1}>
+              {booking.listing_title}
+            </Text>
+            <Text style={[styles.cardRef, isDarkMode && styles.cardRefDark]}>REF: {booking.tx_ref}</Text>
+            {booking.listing_address && (
+              <View style={styles.addressContainer}>
+                <Feather name="map-pin" size={12} color={isDarkMode ? '#808090' : '#9CA3AF'} />
+                <Text style={[styles.addressText, isDarkMode && styles.addressTextDark]}>{booking.listing_address}</Text>
+              </View>
+            )}
           </View>
-          <Text style={[styles.cardTitle, isDarkMode && styles.cardTitleDark]} numberOfLines={1}>
-            {listing.title}
+          <View
+            style={[
+              styles.statusBadge,
+              isPaid ? styles.statusPaid : styles.statusPending,
+              isDarkMode && (isPaid ? styles.statusPaidDark : styles.statusPendingDark),
+            ]}
+          >
+            <Text style={[styles.statusText, isDarkMode && styles.statusTextDark]}>{booking.status}</Text>
+          </View>
+        </View>
+
+        {/* Dates */}
+        <View style={[styles.dateRangeContainer, isDarkMode && styles.dateRangeContainerDark]}>
+          <Feather name="calendar" size={14} color={isDarkMode ? '#C4A882' : '#B59A7A'} />
+          <Text style={[styles.dateRangeText, isDarkMode && styles.dateRangeTextDark]}>
+            {originalStart} ➔ {originalEnd}{' '}
+            {booking.months ? `(${booking.months} mo)` : ''}
           </Text>
-          <Text style={[styles.cardPrice, isDarkMode && styles.cardPriceDark]}>
-            {pricePerMonth?.toLocaleString()} ETB/month
+        </View>
+
+        {/* Amount */}
+        <View style={[styles.amountContainer, isDarkMode && styles.amountContainerDark]}>
+          <Text style={[styles.amountLabel, isDarkMode && styles.amountLabelDark]}>Rent + Services Transaction</Text>
+          <Text style={[styles.amountValue, isDarkMode && styles.amountValueDark]}>
+            {booking.total_amount?.toLocaleString() || '0'} ETB Paid
           </Text>
         </View>
-      </View>
 
-      {/* Duration Selector */}
-      <View style={[styles.card, isDarkMode && styles.cardDark]}>
-        <Text style={[styles.sectionLabel, isDarkMode && styles.sectionLabelDark]}>
-          <Ionicons name="calendar-outline" size={14} color={isDarkMode ? '#C4A882' : '#2D6A4F'} /> Rental Duration (Months)
-        </Text>
-        <View style={styles.durationRow}>
-          <Text style={[styles.durationLabel, isDarkMode && styles.durationLabelDark]}>Choose Duration:</Text>
-          <Text style={[styles.durationValue, isDarkMode && styles.durationValueDark]}>{months} Months</Text>
-        </View>
-
-        {/* Slider */}
-        <View style={styles.sliderContainer}>
-          <Text style={[styles.sliderMin, isDarkMode && styles.sliderMinDark]}>2</Text>
-          <Slider
-            style={styles.slider}
-            minimumValue={2}
-            maximumValue={12}
-            step={1}
-            value={months}
-            onValueChange={setMonths}
-            minimumTrackTintColor={isDarkMode ? '#C4A882' : '#B59A7A'}
-            maximumTrackTintColor={isDarkMode ? '#2A2A3A' : '#ccc'}
-            thumbTintColor={isDarkMode ? '#C4A882' : '#B59A7A'}
-          />
-          <Text style={[styles.sliderMax, isDarkMode && styles.sliderMaxDark]}>12</Text>
-        </View>
-
-        {/* Quick buttons */}
-        <View style={styles.quickButtons}>
-          {quickMonths.map((num) => (
-            <TouchableOpacity
-              key={num}
-              style={[styles.quickButton, months === num && styles.quickButtonActive, isDarkMode && styles.quickButtonDark]}
-              onPress={() => setMonths(num)}
-            >
-              <Text style={[styles.quickButtonText, months === num && styles.quickButtonTextActive, isDarkMode && styles.quickButtonTextDark]}>
-                {num} Months
+        {/* Actions */}
+        {isPaid ? (
+          <View style={styles.actionsContainer}>
+            {booking.google_maps_link ? (
+              <TouchableOpacity
+                style={[styles.mapButton, isDarkMode && styles.mapButtonDark]}
+                onPress={() => handleOpenMaps(booking.google_maps_link)}
+              >
+                <Text style={[styles.mapButtonText, isDarkMode && styles.mapButtonTextDark]}>🗺️ View Location</Text>
+              </TouchableOpacity>
+            ) : (
+              <Text style={[styles.noCoordsText, isDarkMode && styles.noCoordsTextDark]}>
+                Coordinates Unavailable
               </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+            )}
 
-        {error && (
-          <View style={[styles.errorBox, isDarkMode && styles.errorBoxDark]}>
-            <Text style={[styles.errorText, isDarkMode && styles.errorTextDark]}>⚠️ {error}</Text>
+            {isWithin3Days(booking.created_at) && (
+              <TouchableOpacity
+                style={[styles.refundButton, isDarkMode && styles.refundButtonDark]}
+                onPress={() =>
+                  setRefundItem({
+                    id: booking.id,
+                    title: booking.listing_title,
+                    amount: booking.total_amount,
+                    type: 'booking',
+                    image: booking.listing_image || '',
+                    landlordId: booking.landlord_id || 'landlord-1',
+                    landlordName: 'Dawit Yohannes',
+                  })
+                }
+              >
+                <Feather name="shield" size={14} color="#E11D48" />
+                <Text style={[styles.refundButtonText, isDarkMode && styles.refundButtonTextDark]}>
+                  Request Refund (3-Day)
+                </Text>
+              </TouchableOpacity>
+            )}
+
+            {isCancellable && (
+              <TouchableOpacity
+                style={[styles.cancelButton, isDarkMode && styles.cancelButtonDark]}
+                onPress={() => handleCancelBooking(booking)}
+                disabled={actionLoading === booking.id}
+              >
+                {actionLoading === booking.id ? (
+                  <ActivityIndicator size="small" color="#E11D48" />
+                ) : (
+                  <Text style={[styles.cancelButtonText, isDarkMode && styles.cancelButtonTextDark]}>
+                    ✕ Cancel Booking
+                  </Text>
+                )}
+              </TouchableOpacity>
+            )}
+
+            <Text style={[styles.coordsUnlocked, isDarkMode && styles.coordsUnlockedDark]}>
+              ✓ Navigation Coordinates Unlocked
+            </Text>
           </View>
-        )}
-      </View>
-
-      {/* Invoice Breakdown */}
-      <View style={[styles.card, isDarkMode && styles.cardDark]}>
-        <Text style={[styles.sectionLabel, isDarkMode && styles.sectionLabelDark]}>
-          <Ionicons name="document-text-outline" size={14} color={isDarkMode ? '#C4A882' : '#2D6A4F'} /> Invoice Breakdown
-        </Text>
-        <View style={styles.breakdownRow}>
-          <Text style={[styles.breakdownLabel, isDarkMode && styles.breakdownLabelDark]}>Rent Price Per Month</Text>
-          <Text style={[styles.breakdownValue, isDarkMode && styles.breakdownValueDark]}>{pricePerMonth.toLocaleString()} ETB</Text>
-        </View>
-        <View style={styles.breakdownRow}>
-          <Text style={[styles.breakdownLabel, isDarkMode && styles.breakdownLabelDark]}>Subtotal ({months} Months)</Text>
-          <Text style={[styles.breakdownValue, isDarkMode && styles.breakdownValueDark]}>{subtotal.toLocaleString()} ETB</Text>
-        </View>
-        <View style={styles.breakdownRow}>
-          <Text style={[styles.breakdownLabel, isDarkMode && styles.breakdownLabelDark]}>Service Commission ({commissionPercent}%)</Text>
-          <Text style={[styles.breakdownValue, isDarkMode && styles.breakdownValueDark]}>{commission.toLocaleString()} ETB</Text>
-        </View>
-        <View style={styles.totalRow}>
-          <Text style={[styles.totalLabel, isDarkMode && styles.totalLabelDark]}>Total Payable Amount</Text>
-          <Text style={[styles.totalValue, isDarkMode && styles.totalValueDark]}>{total.toLocaleString()} ETB</Text>
-        </View>
-      </View>
-
-      {/* Terms */}
-      <View style={[styles.termsContainer, isDarkMode && styles.termsContainerDark]}>
-        <TouchableOpacity
-          style={styles.checkboxRow}
-          onPress={() => setTermsAgreed(!termsAgreed)}
-        >
-          <View style={[styles.checkbox, termsAgreed && styles.checkboxChecked, isDarkMode && styles.checkboxDark]}>
-            {termsAgreed && <Ionicons name="checkmark" size={14} color="#fff" />}
-          </View>
-          <Text style={[styles.checkboxLabel, isDarkMode && styles.checkboxLabelDark]}>
-            I agree to the Terms & Conditions (including the 3-day refund policy). *
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.checkboxRow}
-          onPress={() => setConfirmAccurate(!confirmAccurate)}
-        >
-          <View style={[styles.checkbox, confirmAccurate && styles.checkboxChecked, isDarkMode && styles.checkboxDark]}>
-            {confirmAccurate && <Ionicons name="checkmark" size={14} color="#fff" />}
-          </View>
-          <Text style={[styles.checkboxLabel, isDarkMode && styles.checkboxLabelDark]}>
-            I confirm my profile information is accurate.
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Pay Button */}
-      <TouchableOpacity
-        style={[styles.payButton, loading && styles.payButtonDisabled, isDarkMode && styles.payButtonDark]}
-        onPress={handleConfirmPay}
-        disabled={loading}
-      >
-        {loading ? (
-          <ActivityIndicator size="small" color="#fff" />
         ) : (
-          <Text style={[styles.payButtonText, isDarkMode && styles.payButtonTextDark]}>
-            Book & Pay {total.toLocaleString()} ETB
-          </Text>
+          <View style={[styles.pendingPaymentContainer, isDarkMode && styles.pendingPaymentContainerDark]}>
+            <Feather name="alert-circle" size={14} color="#D97706" />
+            <Text style={[styles.pendingPaymentText, isDarkMode && styles.pendingPaymentTextDark]}>
+              Payment verification is incomplete. Google Map coordinates remain locked until payment has settled.
+            </Text>
+          </View>
         )}
-      </TouchableOpacity>
-      <Text style={[styles.secureText, isDarkMode && styles.secureTextDark]}>
-        🔒 Secure Checkout Process powered by Chapa / Telebirr
-      </Text>
-    </ScrollView>
+      </View>
+    );
+  };
+
+  return (
+    <View style={[styles.container, isDarkMode && styles.containerDark]}>
+      {/* Header */}
+      <View style={[styles.header, isDarkMode && styles.headerDark]}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+          <Feather name="arrow-left" size={20} color={isDarkMode ? '#F0F0F5' : '#6B7280'} />
+        </TouchableOpacity>
+        <View style={styles.headerTitleContainer}>
+          <Text style={[styles.headerTitle, isDarkMode && styles.headerTitleDark]}>My Bookings</Text>
+          <Text style={[styles.headerSubtitle, isDarkMode && styles.headerSubtitleDark]}>Rent & Booking History Logs</Text>
+        </View>
+        <TouchableOpacity onPress={fetchBookings} style={styles.refreshButton}>
+          <Feather name="refresh-cw" size={16} color={loading ? '#B59A7A' : (isDarkMode ? '#808090' : '#6B7280')} />
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.listContainer}>
+        {loading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#B59A7A" />
+            <Text style={[styles.loadingText, isDarkMode && styles.loadingTextDark]}>Load Bookings...</Text>
+          </View>
+        ) : bookings.length === 0 ? (
+          <View style={[styles.emptyContainer, isDarkMode && styles.emptyContainerDark]}>
+            <View style={[styles.emptyIconWrapper, isDarkMode && styles.emptyIconWrapperDark]}>
+              <Feather name="calendar" size={28} color="#B59A7A" />
+            </View>
+            <Text style={[styles.emptyTitle, isDarkMode && styles.emptyTitleDark]}>No Booking History</Text>
+            <Text style={[styles.emptySubtitle, isDarkMode && styles.emptySubtitleDark]}>
+              Select verified properties from the home screen to schedule and book directly.
+            </Text>
+          </View>
+        ) : (
+          bookings.map(renderBooking)
+        )}
+      </ScrollView>
+
+      {/* Refund Modal */}
+      {refundItem && (
+        <RefundRequestModal
+          isOpen={!!refundItem}
+          onClose={() => setRefundItem(null)}
+          item={refundItem}
+          onSuccess={() => setRefundItem(null)}
+        />
+      )}
+    </View>
   );
 }
 

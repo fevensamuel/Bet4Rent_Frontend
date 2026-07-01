@@ -11,20 +11,18 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  Alert,
 } from 'react-native';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
 import { UserRole } from '../types';
-import { commonStyles } from '../styles/common';
 
 interface RegisterScreenProps {
   onNavigateToLogin: () => void;
 }
 
 export default function RegisterScreen({ onNavigateToLogin }: RegisterScreenProps) {
-  const { isDarkMode } = useTheme();
-  const { register, error, clearError, loading, appMode, setAppMode } = useAuth();
+  const { register, error, clearError, loading } = useAuth();
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -43,62 +41,79 @@ export default function RegisterScreen({ onNavigateToLogin }: RegisterScreenProp
     if (!phone) { setFormError('Please enter your phone number.'); return; }
     if (!password) { setFormError('Please enter a password.'); return; }
     setFormError(null);
-    await register({ email, display_name: displayName, phone, password, role });
+
+    try {
+      await register({
+        email,
+        display_name: displayName,
+        phone,
+        password,
+        role,
+      });
+      // Registration success – AuthContext will handle navigation.
+    } catch (err: any) {
+      // Handle duplicate email error
+      if (err.response?.data?.email) {
+        setFormError('An account with this email already exists. Please login.');
+      } else if (err.response?.data?.detail) {
+        setFormError(err.response.data.detail);
+      } else {
+        setFormError(err?.message || 'Registration failed. Please try again.');
+      }
+    }
   };
 
   return (
-    <KeyboardAvoidingView
-      style={[commonStyles.container, isDarkMode && commonStyles.containerDark]}
+    <KeyboardAvoidingView 
+      style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        {/* Header */}
         <View style={styles.header}>
           <View style={styles.logoContainer}>
-            <View style={[styles.logo, isDarkMode && styles.logoDark]}>
+            <View style={styles.logo}>
               <MaterialIcons name="person-add" size={24} color="white" />
             </View>
-            <Text style={[styles.title, isDarkMode && styles.titleDark]}>Create Account</Text>
-            <Text style={[styles.subtitle, isDarkMode && styles.subtitleDark]}>Join Bet4Rent as a tenant or landlord</Text>
+            <Text style={styles.title}>Create Account</Text>
+            <Text style={styles.subtitle}>Join House Finder as a tenant or landlord</Text>
           </View>
         </View>
 
+        {/* Error Message */}
         {(error || formError) && (
-          <View style={[styles.errorContainer, isDarkMode && styles.errorContainerDark]}>
+          <View style={styles.errorContainer}>
             <MaterialIcons name="error" size={16} color="#E11D48" />
-            <Text style={[styles.errorText, isDarkMode && styles.errorTextDark]}>{error || formError}</Text>
-            {appMode === 'api' && error?.toString().toLowerCase().includes('network') && (
-              <TouchableOpacity style={styles.sandboxButton} onPress={() => {
-                if (setAppMode) { setAppMode('demo'); clearError(); setFormError(null); }
-              }}>
-                <Text style={styles.sandboxButtonText}>🏖️ Activate Sandbox Mode</Text>
-              </TouchableOpacity>
-            )}
+            <Text style={styles.errorText}>{error || formError}</Text>
           </View>
         )}
 
+        {/* Form */}
         <View style={styles.formContainer}>
+          {/* Full Name */}
           <View style={styles.inputGroup}>
-            <Text style={[styles.label, isDarkMode && styles.labelDark]}>Full Name</Text>
-            <View style={[styles.inputWrapper, isDarkMode && styles.inputWrapperDark]}>
-              <MaterialIcons name="person" size={16} color={isDarkMode ? '#808090' : '#9CA3AF'} style={styles.inputIcon} />
+            <Text style={styles.label}>Full Name</Text>
+            <View style={styles.inputWrapper}>
+              <MaterialIcons name="person" size={16} color="#9CA3AF" style={styles.inputIcon} />
               <TextInput
-                style={[styles.input, isDarkMode && styles.inputDark]}
+                style={styles.input}
                 placeholder="Your full name"
-                placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
+                placeholderTextColor="#9CA3AF"
                 value={displayName}
                 onChangeText={setDisplayName}
               />
             </View>
           </View>
 
+          {/* Email */}
           <View style={styles.inputGroup}>
-            <Text style={[styles.label, isDarkMode && styles.labelDark]}>Email Address</Text>
-            <View style={[styles.inputWrapper, isDarkMode && styles.inputWrapperDark]}>
-              <MaterialIcons name="email" size={16} color={isDarkMode ? '#808090' : '#9CA3AF'} style={styles.inputIcon} />
+            <Text style={styles.label}>Email Address</Text>
+            <View style={styles.inputWrapper}>
+              <MaterialIcons name="email" size={16} color="#9CA3AF" style={styles.inputIcon} />
               <TextInput
-                style={[styles.input, isDarkMode && styles.inputDark]}
+                style={styles.input}
                 placeholder="example@yourdomain.com"
-                placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
+                placeholderTextColor="#9CA3AF"
                 value={email}
                 onChangeText={setEmail}
                 keyboardType="email-address"
@@ -107,14 +122,15 @@ export default function RegisterScreen({ onNavigateToLogin }: RegisterScreenProp
             </View>
           </View>
 
+          {/* Phone */}
           <View style={styles.inputGroup}>
-            <Text style={[styles.label, isDarkMode && styles.labelDark]}>Phone Number</Text>
-            <View style={[styles.inputWrapper, isDarkMode && styles.inputWrapperDark]}>
-              <MaterialIcons name="phone" size={16} color={isDarkMode ? '#808090' : '#9CA3AF'} style={styles.inputIcon} />
+            <Text style={styles.label}>Phone Number</Text>
+            <View style={styles.inputWrapper}>
+              <MaterialIcons name="phone" size={16} color="#9CA3AF" style={styles.inputIcon} />
               <TextInput
-                style={[styles.input, isDarkMode && styles.inputDark]}
+                style={styles.input}
                 placeholder="+251 911 123 456"
-                placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
+                placeholderTextColor="#9CA3AF"
                 value={phone}
                 onChangeText={setPhone}
                 keyboardType="phone-pad"
@@ -122,48 +138,55 @@ export default function RegisterScreen({ onNavigateToLogin }: RegisterScreenProp
             </View>
           </View>
 
+          {/* Password */}
           <View style={styles.inputGroup}>
-            <Text style={[styles.label, isDarkMode && styles.labelDark]}>Password</Text>
-            <View style={[styles.inputWrapper, isDarkMode && styles.inputWrapperDark]}>
-              <MaterialIcons name="lock" size={16} color={isDarkMode ? '#808090' : '#9CA3AF'} style={styles.inputIcon} />
+            <Text style={styles.label}>Password</Text>
+            <View style={styles.inputWrapper}>
+              <MaterialIcons name="lock" size={16} color="#9CA3AF" style={styles.inputIcon} />
               <TextInput
-                style={[styles.input, isDarkMode && styles.inputDark]}
+                style={styles.input}
                 placeholder="••••••••"
-                placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
+                placeholderTextColor="#9CA3AF"
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry={!showPassword}
               />
               <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
-                <Ionicons name={showPassword ? 'eye' : 'eye-off'} size={16} color={isDarkMode ? '#808090' : '#9CA3AF'} />
+                <Ionicons 
+                  name={showPassword ? 'eye' : 'eye-off'} 
+                  size={16} 
+                  color="#9CA3AF" 
+                />
               </TouchableOpacity>
             </View>
           </View>
 
+          {/* Role Selection */}
           <View style={styles.inputGroup}>
-            <Text style={[styles.label, isDarkMode && styles.labelDark]}>Account Type</Text>
+            <Text style={styles.label}>Account Type</Text>
             <View style={styles.roleButtons}>
               <Pressable
-                style={[styles.roleButton, role === 'customer' && styles.roleButtonActive, isDarkMode && styles.roleButtonDark]}
+                style={[styles.roleButton, role === 'customer' && styles.roleButtonActive]}
                 onPress={() => setRole('customer')}
               >
-                <Text style={[styles.roleButtonText, role === 'customer' && styles.roleButtonTextActive, isDarkMode && styles.roleButtonTextDark]}>
+                <Text style={[styles.roleButtonText, role === 'customer' && styles.roleButtonTextActive]}>
                   👩‍💼 Tenant
                 </Text>
               </Pressable>
               <Pressable
-                style={[styles.roleButton, role === 'landlord' && styles.roleButtonActive, isDarkMode && styles.roleButtonDark]}
+                style={[styles.roleButton, role === 'landlord' && styles.roleButtonActive]}
                 onPress={() => setRole('landlord')}
               >
-                <Text style={[styles.roleButtonText, role === 'landlord' && styles.roleButtonTextActive, isDarkMode && styles.roleButtonTextDark]}>
+                <Text style={[styles.roleButtonText, role === 'landlord' && styles.roleButtonTextActive]}>
                   🏡 Landlord
                 </Text>
               </Pressable>
             </View>
           </View>
 
-          <TouchableOpacity
-            style={[styles.submitButton, loading && styles.submitButtonDisabled, isDarkMode && styles.submitButtonDark]}
+          {/* Submit Button */}
+          <TouchableOpacity 
+            style={[styles.submitButton, loading && styles.submitButtonDisabled]}
             onPress={handleSubmit}
             disabled={loading}
           >
@@ -178,16 +201,18 @@ export default function RegisterScreen({ onNavigateToLogin }: RegisterScreenProp
           </TouchableOpacity>
         </View>
 
+        {/* Login Link */}
         <View style={styles.footer}>
-          <Text style={[styles.footerText, isDarkMode && styles.footerTextDark]}>Already have an account? </Text>
+          <Text style={styles.footerText}>Already have an account? </Text>
           <TouchableOpacity onPress={onNavigateToLogin}>
-            <Text style={[styles.loginLink, isDarkMode && styles.loginLinkDark]}>Sign In</Text>
+            <Text style={styles.loginLink}>Sign In</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
+
 
 const styles = StyleSheet.create({
   scrollContent: { flexGrow: 1, paddingVertical: 20, paddingHorizontal: 20 },
@@ -203,8 +228,6 @@ const styles = StyleSheet.create({
   errorContainerDark: { backgroundColor: '#1A1A24', borderLeftColor: '#FB7185' },
   errorText: { color: '#DC2626', fontSize: 12, fontWeight: '600', marginTop: 4 },
   errorTextDark: { color: '#FB7185' },
-  sandboxButton: { marginTop: 8, backgroundColor: '#B59A7A', padding: 8, borderRadius: 8 },
-  sandboxButtonText: { color: '#fff', fontWeight: 'bold', fontSize: 10 },
   formContainer: { marginBottom: 24 },
   inputGroup: { marginBottom: 16 },
   label: { fontSize: 9, fontWeight: 'bold', color: '#6B7280', textTransform: 'uppercase', marginBottom: 8, marginLeft: 4, letterSpacing: 0.5 },

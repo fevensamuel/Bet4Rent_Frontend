@@ -24,7 +24,7 @@ import { useTheme } from '../context/ThemeContext';
 import { api } from '../services/api';
 import { commonStyles } from '../styles/common';
 
-// ---- Custom Alert Modal (theme‑friendly) ----
+// ---- Custom Alert Modal ----
 interface CustomAlertProps {
   visible: boolean;
   title: string;
@@ -156,7 +156,7 @@ export default function ProfileScreen({
     await AsyncStorage.setItem('house_finder_push_payments', String(newVal));
   };
 
-  // ---- Avatar picker (golden) ----
+  // ---- Avatar picker ----
   const pickAvatar = async () => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
@@ -191,7 +191,7 @@ export default function ProfileScreen({
     }
   };
 
-  // ---- ID Document picker (no crop, golden) ----
+  // ---- ID Document picker (no crop) ----
   const pickIDDocument = async (side: 'front' | 'back') => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
@@ -200,7 +200,7 @@ export default function ProfileScreen({
     }
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
-      allowsEditing: false,    // no crop
+      allowsEditing: false,
       quality: 0.7,
     });
     if (!result.canceled && result.assets[0].uri) {
@@ -352,46 +352,43 @@ export default function ProfileScreen({
                 <Feather name="chevron-right" size={16} color="#9CA3AF" />
               </TouchableOpacity>
               {showChangePasswordForm && (
-                <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.passwordForm}>
-                  <View style={[styles.passwordForm, isDarkMode && styles.passwordFormDark]}>
-                    {passwordSuccess && <Text style={styles.successText}>✓ {passwordSuccess}</Text>}
-                    {passwordError && <Text style={styles.errorText}>⚠️ {passwordError}</Text>}
-
-                    <Text style={[commonStyles.inputLabel, isDarkMode && commonStyles.inputLabelDark]}>Old Password</Text>
-                    <View style={[styles.inputWrapper, isDarkMode && styles.inputWrapperDark]}>
-                      <TextInput
-                        style={[commonStyles.input, isDarkMode && commonStyles.inputDark]}
-                        placeholder="Enter old password"
-                        placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
-                        secureTextEntry={!showOldPassword}
-                        value={oldPassword}
-                        onChangeText={setOldPassword}
-                      />
-                      <TouchableOpacity onPress={() => setShowOldPassword(!showOldPassword)}>
-                        <Ionicons name={showOldPassword ? 'eye' : 'eye-off'} size={16} color={isDarkMode ? '#808090' : '#9CA3AF'} />
-                      </TouchableOpacity>
-                    </View>
-
-                    <Text style={[commonStyles.inputLabel, isDarkMode && commonStyles.inputLabelDark]}>New Password</Text>
-                    <View style={[styles.inputWrapper, isDarkMode && styles.inputWrapperDark]}>
-                      <TextInput
-                        style={[commonStyles.input, isDarkMode && commonStyles.inputDark]}
-                        placeholder="Enter new password (min 6 chars)"
-                        placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
-                        secureTextEntry={!showNewPassword}
-                        value={newPassword}
-                        onChangeText={setNewPassword}
-                      />
-                      <TouchableOpacity onPress={() => setShowNewPassword(!showNewPassword)}>
-                        <Ionicons name={showNewPassword ? 'eye' : 'eye-off'} size={16} color={isDarkMode ? '#808090' : '#9CA3AF'} />
-                      </TouchableOpacity>
-                    </View>
-
-                    <TouchableOpacity style={styles.savePasswordButton} onPress={handleChangePasswordSubmit}>
-                      <Text style={styles.savePasswordButtonText}>Save</Text>
+                <View style={[styles.passwordForm, isDarkMode && styles.passwordFormDark]}>
+                  {passwordSuccess && <Text style={styles.successText}>✓ {passwordSuccess}</Text>}
+                  {passwordError && <Text style={styles.errorText}>⚠️ {passwordError}</Text>}
+                  <Text style={[commonStyles.inputLabel, isDarkMode && commonStyles.inputLabelDark]}>Old Password</Text>
+                  <View style={[styles.inputWrapper, isDarkMode && styles.inputWrapperDark]}>
+                    <TextInput
+                      style={[commonStyles.input, isDarkMode && commonStyles.inputDark]}
+                      placeholder="Enter old password"
+                      placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
+                      secureTextEntry={!showOldPassword}
+                      value={oldPassword}
+                      onChangeText={setOldPassword}
+                    />
+                    <TouchableOpacity onPress={() => setShowOldPassword(!showOldPassword)}>
+                      <Ionicons name={showOldPassword ? 'eye' : 'eye-off'} size={16} color={isDarkMode ? '#808090' : '#9CA3AF'} />
                     </TouchableOpacity>
                   </View>
-                </KeyboardAvoidingView>
+
+                  <Text style={[commonStyles.inputLabel, isDarkMode && commonStyles.inputLabelDark]}>New Password</Text>
+                  <View style={[styles.inputWrapper, isDarkMode && styles.inputWrapperDark]}>
+                    <TextInput
+                      style={[commonStyles.input, isDarkMode && commonStyles.inputDark]}
+                      placeholder="Enter new password (min 6 chars)"
+                      placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
+                      secureTextEntry={!showNewPassword}
+                      value={newPassword}
+                      onChangeText={setNewPassword}
+                    />
+                    <TouchableOpacity onPress={() => setShowNewPassword(!showNewPassword)}>
+                      <Ionicons name={showNewPassword ? 'eye' : 'eye-off'} size={16} color={isDarkMode ? '#808090' : '#9CA3AF'} />
+                    </TouchableOpacity>
+                  </View>
+
+                  <TouchableOpacity style={styles.savePasswordButton} onPress={handleChangePasswordSubmit}>
+                    <Text style={styles.savePasswordButtonText}>Save</Text>
+                  </TouchableOpacity>
+                </View>
               )}
             </View>
 
@@ -424,8 +421,16 @@ export default function ProfileScreen({
 
   // ---- Profile view ----
   return (
-    <View style={[commonStyles.container, isDarkMode && commonStyles.containerDark]}>
-      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 64 : 0}
+    >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         {/* Profile Header with Avatar */}
         <View style={[styles.profileHeader, isDarkMode && styles.profileHeaderDark]}>
           <TouchableOpacity style={styles.avatarWrapper} onPress={pickAvatar} disabled={uploading === 'avatar'}>
@@ -480,126 +485,117 @@ export default function ProfileScreen({
 
           {editing ? (
             // ---- Edit Form ----
-            <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.editForm} keyboardVerticalOffset={100}>
-              <View style={[styles.editForm, isDarkMode && styles.editFormDark]}>
-                <View style={styles.editHeader}>
-                  <Text style={[styles.editHeaderTitle, isDarkMode && styles.editHeaderTitleDark]}>EDIT PROFILE</Text>
-                  <TouchableOpacity onPress={() => setEditing(false)}>
-                    <Text style={[styles.editCancel, isDarkMode && styles.editCancelDark]}>Cancel</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {error && <Text style={[styles.errorText, isDarkMode && styles.errorTextDark]}>⚠️ {error}</Text>}
-                {successMsg && <Text style={[styles.successText, isDarkMode && styles.successTextDark]}>✓ {successMsg}</Text>}
-
-                {/* Display Name */}
-                <Text style={[styles.label, isDarkMode && styles.labelDark]}>DISPLAY NAME</Text>
-                <TextInput
-                  style={[styles.input, isDarkMode && styles.inputDark]}
-                  value={displayName}
-                  onChangeText={setDisplayName}
-                  placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
-                />
-
-                {/* Phone */}
-                <Text style={[styles.label, isDarkMode && styles.labelDark]}>PHONE NUMBER</Text>
-                <TextInput
-                  style={[styles.input, isDarkMode && styles.inputDark]}
-                  value={phone}
-                  onChangeText={setPhone}
-                  keyboardType="phone-pad"
-                  placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
-                />
-
-                {/* Fayda FIN */}
-                <Text style={[styles.label, isDarkMode && styles.labelDark]}>FAYDA IDENTITY NUMBER (FIN)</Text>
-                <TextInput
-                  style={[styles.input, isDarkMode && styles.inputDark]}
-                  value={faydaFin}
-                  onChangeText={setFaydaFin}
-                  placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
-                />
-
-                {/* ID Upload Section - matching the photo */}
-                <Text style={[styles.label, isDarkMode && styles.labelDark]}>UPLOAD YOUR ID OR DRIVING LISCENCE</Text>
-                <View style={styles.idRow}>
-                  <View style={styles.idColumn}>
-                    <Text style={[styles.idSideLabel, isDarkMode && styles.idSideLabelDark]}>FRONT SIDE</Text>
-                    {idFrontUrl ? (
-                      <View style={styles.idReadyBox}>
-                        <Image source={{ uri: idFrontUrl }} style={styles.idThumb} />
-                        <View style={styles.idStatusBadge}>
-                          <Text style={styles.idStatusText}>READY</Text>
-                        </View>
-                        <TouchableOpacity style={styles.idRemove} onPress={() => setIdFrontUrl(null)}>
-                          <Feather name="x" size={14} color="#fff" />
-                        </TouchableOpacity>
-                      </View>
-                    ) : (
-                      <TouchableOpacity style={[styles.idPicker, isDarkMode && styles.idPickerDark]} onPress={() => pickIDDocument('front')} disabled={uploading === 'front'}>
-                        {uploading === 'front' ? <ActivityIndicator size="small" color="#B59A7A" /> : <Text style={[styles.idPickerText, isDarkMode && styles.idPickerTextDark]}>ID Front</Text>}
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                  <View style={styles.idColumn}>
-                    <Text style={[styles.idSideLabel, isDarkMode && styles.idSideLabelDark]}>BACK SIDE</Text>
-                    {idBackUrl ? (
-                      <View style={styles.idReadyBox}>
-                        <Image source={{ uri: idBackUrl }} style={styles.idThumb} />
-                        <View style={styles.idStatusBadge}>
-                          <Text style={styles.idStatusText}>READY</Text>
-                        </View>
-                        <TouchableOpacity style={styles.idRemove} onPress={() => setIdBackUrl(null)}>
-                          <Feather name="x" size={14} color="#fff" />
-                        </TouchableOpacity>
-                      </View>
-                    ) : (
-                      <TouchableOpacity style={[styles.idPicker, isDarkMode && styles.idPickerDark]} onPress={() => pickIDDocument('back')} disabled={uploading === 'back'}>
-                        {uploading === 'back' ? <ActivityIndicator size="small" color="#B59A7A" /> : <Text style={[styles.idPickerText, isDarkMode && styles.idPickerTextDark]}>ID Back</Text>}
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                </View>
-
-                {/* CBE Bank */}
-                <Text style={[styles.label, isDarkMode && styles.labelDark]}>COMMERCIAL BANK OF ETHIOPIA (CBE) BANK ACCOUNT</Text>
-                <TextInput
-                  style={[styles.input, isDarkMode && styles.inputDark]}
-                  value={cbeBankAccount}
-                  onChangeText={setCbeBankAccount}
-                  placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
-                />
-
-                {/* Telebirr */}
-                <Text style={[styles.label, isDarkMode && styles.labelDark]}>TELEBIRR REGISTERED PHONE NUMBER</Text>
-                <TextInput
-                  style={[styles.input, isDarkMode && styles.inputDark]}
-                  value={telebirrPhone}
-                  onChangeText={setTelebirrPhone}
-                  keyboardType="phone-pad"
-                  placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
-                />
-
-                {/* CBE Birr */}
-                <Text style={[styles.label, isDarkMode && styles.labelDark]}>CBE BIRR PHONE NUMBER</Text>
-                <View style={styles.cbeBirrRow}>
-                  <TextInput
-                    style={[styles.input, styles.inputFlex, isDarkMode && styles.inputDark]}
-                    value={cbeBirrPhone}
-                    onChangeText={setCbeBirrPhone}
-                    keyboardType="phone-pad"
-                    placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
-                  />
-                  <TouchableOpacity style={[styles.sameAsButton, isDarkMode && styles.sameAsButtonDark]} onPress={() => setCbeBirrPhone(telebirrPhone)}>
-                    <Text style={[styles.sameAsButtonText, isDarkMode && styles.sameAsButtonTextDark]}>Same as Telebirr</Text>
-                  </TouchableOpacity>
-                </View>
-
-                <TouchableOpacity style={[styles.saveButton, isDarkMode && styles.saveButtonDark]} onPress={handleUpdate} disabled={loading}>
-                  <Text style={[styles.saveButtonText, isDarkMode && styles.saveButtonTextDark]}>{loading ? 'Saving...' : 'Save Profile'}</Text>
+            <View style={[styles.editForm, isDarkMode && styles.editFormDark]}>
+              <View style={styles.editHeader}>
+                <Text style={[styles.editHeaderTitle, isDarkMode && styles.editHeaderTitleDark]}>EDIT PROFILE</Text>
+                <TouchableOpacity onPress={() => setEditing(false)}>
+                  <Text style={[styles.editCancel, isDarkMode && styles.editCancelDark]}>Cancel</Text>
                 </TouchableOpacity>
               </View>
-            </KeyboardAvoidingView>
+
+              {error && <Text style={[styles.errorText, isDarkMode && styles.errorTextDark]}>⚠️ {error}</Text>}
+              {successMsg && <Text style={[styles.successText, isDarkMode && styles.successTextDark]}>✓ {successMsg}</Text>}
+
+              <Text style={[styles.label, isDarkMode && styles.labelDark]}>DISPLAY NAME</Text>
+              <TextInput
+                style={[styles.input, isDarkMode && styles.inputDark]}
+                value={displayName}
+                onChangeText={setDisplayName}
+                placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
+              />
+
+              <Text style={[styles.label, isDarkMode && styles.labelDark]}>PHONE NUMBER</Text>
+              <TextInput
+                style={[styles.input, isDarkMode && styles.inputDark]}
+                value={phone}
+                onChangeText={setPhone}
+                keyboardType="phone-pad"
+                placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
+              />
+
+              <Text style={[styles.label, isDarkMode && styles.labelDark]}>FAYDA IDENTITY NUMBER (FIN)</Text>
+              <TextInput
+                style={[styles.input, isDarkMode && styles.inputDark]}
+                value={faydaFin}
+                onChangeText={setFaydaFin}
+                placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
+              />
+
+              <Text style={[styles.label, isDarkMode && styles.labelDark]}>UPLOAD YOUR ID OR DRIVING LISCENCE</Text>
+              <View style={styles.idRow}>
+                <View style={styles.idColumn}>
+                  <Text style={[styles.idSideLabel, isDarkMode && styles.idSideLabelDark]}>FRONT SIDE</Text>
+                  {idFrontUrl ? (
+                    <View style={styles.idReadyBox}>
+                      <Image source={{ uri: idFrontUrl }} style={styles.idThumb} />
+                      <View style={styles.idStatusBadge}>
+                        <Text style={styles.idStatusText}>READY</Text>
+                      </View>
+                      <TouchableOpacity style={styles.idRemove} onPress={() => setIdFrontUrl(null)}>
+                        <Feather name="x" size={14} color="#fff" />
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <TouchableOpacity style={[styles.idPicker, isDarkMode && styles.idPickerDark]} onPress={() => pickIDDocument('front')} disabled={uploading === 'front'}>
+                      {uploading === 'front' ? <ActivityIndicator size="small" color="#B59A7A" /> : <Text style={[styles.idPickerText, isDarkMode && styles.idPickerTextDark]}>ID Front</Text>}
+                    </TouchableOpacity>
+                  )}
+                </View>
+                <View style={styles.idColumn}>
+                  <Text style={[styles.idSideLabel, isDarkMode && styles.idSideLabelDark]}>BACK SIDE</Text>
+                  {idBackUrl ? (
+                    <View style={styles.idReadyBox}>
+                      <Image source={{ uri: idBackUrl }} style={styles.idThumb} />
+                      <View style={styles.idStatusBadge}>
+                        <Text style={styles.idStatusText}>READY</Text>
+                      </View>
+                      <TouchableOpacity style={styles.idRemove} onPress={() => setIdBackUrl(null)}>
+                        <Feather name="x" size={14} color="#fff" />
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <TouchableOpacity style={[styles.idPicker, isDarkMode && styles.idPickerDark]} onPress={() => pickIDDocument('back')} disabled={uploading === 'back'}>
+                      {uploading === 'back' ? <ActivityIndicator size="small" color="#B59A7A" /> : <Text style={[styles.idPickerText, isDarkMode && styles.idPickerTextDark]}>ID Back</Text>}
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
+
+              <Text style={[styles.label, isDarkMode && styles.labelDark]}>COMMERCIAL BANK OF ETHIOPIA (CBE) BANK ACCOUNT</Text>
+              <TextInput
+                style={[styles.input, isDarkMode && styles.inputDark]}
+                value={cbeBankAccount}
+                onChangeText={setCbeBankAccount}
+                placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
+              />
+
+              <Text style={[styles.label, isDarkMode && styles.labelDark]}>TELEBIRR REGISTERED PHONE NUMBER</Text>
+              <TextInput
+                style={[styles.input, isDarkMode && styles.inputDark]}
+                value={telebirrPhone}
+                onChangeText={setTelebirrPhone}
+                keyboardType="phone-pad"
+                placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
+              />
+
+              <Text style={[styles.label, isDarkMode && styles.labelDark]}>CBE BIRR PHONE NUMBER</Text>
+              <View style={styles.cbeBirrRow}>
+                <TextInput
+                  style={[styles.input, styles.inputFlex, isDarkMode && styles.inputDark]}
+                  value={cbeBirrPhone}
+                  onChangeText={setCbeBirrPhone}
+                  keyboardType="phone-pad"
+                  placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
+                />
+                <TouchableOpacity style={[styles.sameAsButton, isDarkMode && styles.sameAsButtonDark]} onPress={() => setCbeBirrPhone(telebirrPhone)}>
+                  <Text style={[styles.sameAsButtonText, isDarkMode && styles.sameAsButtonTextDark]}>Same as Telebirr</Text>
+                </TouchableOpacity>
+              </View>
+
+              <TouchableOpacity style={[styles.saveButton, isDarkMode && styles.saveButtonDark]} onPress={handleUpdate} disabled={loading}>
+                <Text style={[styles.saveButtonText, isDarkMode && styles.saveButtonTextDark]}>{loading ? 'Saving...' : 'Save Profile'}</Text>
+              </TouchableOpacity>
+            </View>
           ) : (
             // ---- Static profile display ----
             <View style={[commonStyles.card, isDarkMode && commonStyles.cardDark]}>
@@ -621,7 +617,7 @@ export default function ProfileScreen({
                 <Text style={[styles.infoValue, isDarkMode && commonStyles.textWhite]}>{user?.fayda_fin || 'Not set'}</Text>
               </View>
               <View style={styles.infoRow}>
-                <Text style={[styles.infoLabel, isDarkMode && styles.infoLabelDark]}>UPLOAD YOUR ID OR DRIVING LISCENCE</Text>
+                <Text style={[styles.infoLabel, isDarkMode && styles.infoLabelDark]}> ID OR DRIVING LISCENCE</Text>
                 <Text style={[styles.infoValue, { color: '#10B981' }]}>
                   {user?.id_front && user?.id_back ? 'Attached (Front & Back)' : 'Not uploaded'}
                 </Text>
@@ -745,7 +741,7 @@ export default function ProfileScreen({
         buttons={alertConfig.buttons}
         onClose={() => setAlertVisible(false)}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

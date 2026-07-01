@@ -8,12 +8,12 @@ import { mockApi } from './mockApi';
 // Set to true to use mock data (no backend needed)
 // Set to false to use real backend
 // ============================================================
-const USE_MOCK = true;
+const USE_MOCK = false;
 
 // ============================================================
 // REAL API IMPLEMENTATION
 // ============================================================
-const DEFAULT_BASE_URL = 'http://192.168.43.213:8000/api/v1';
+const DEFAULT_BASE_URL = 'http://192.168.1.5:8000/api/v1';
 
 const apiClient = axios.create({
   baseURL: DEFAULT_BASE_URL,
@@ -48,9 +48,23 @@ const realApi = {
   },
 
   // Listings
-  getListings: async (params?: any) => {
+   getListings: async (params?: any) => {
     const { data } = await apiClient.get('/listings/', { params });
-    return data;
+    // If the backend returns a paginated response with 'results' or 'data',
+    // handle it. Otherwise assume it's an array.
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      // If there is a 'results' field (DRF pagination), use that.
+      if (Array.isArray(data.results)) {
+        return data.results;
+      }
+      // If there is a 'data' field, use that.
+      if (Array.isArray(data.data)) {
+        return data.data;
+      }
+      // Otherwise return the whole object? Better to return empty array if not array.
+      return [];
+    }
+    return data; // if it's already an array
   },
   getListingDetail: async (id: string) => {
     const { data } = await apiClient.get(`/listings/${id}/`);
@@ -73,15 +87,11 @@ const realApi = {
     return data;
   },
 
-  // Purchases
-  createPurchase: async (payload: any) => {
-    const { data } = await apiClient.post('/purchases/', payload);
-    return data;
-  },
-  getMyPurchases: async () => {
-    const { data } = await apiClient.get('/purchases/my/');
-    return data;
-  },
+  cancelBooking: async (bookingId: string): Promise<{ status: string; message: string }> => {
+  const { data } = await apiClient.post(`/bookings/${bookingId}/cancel/`);
+  return data;
+},
+
 
   // Payments
   initiatePayment: async (payload: any) => {

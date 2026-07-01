@@ -3,22 +3,21 @@ import React, { createContext, useState, useContext, useEffect, ReactNode } from
 import * as SecureStore from 'expo-secure-store';
 import api from '../services/api';
 
-// ---------- Types ----------
-export interface User {
+interface User {
   id: string;
   email: string;
   display_name: string;
   phone: string;
   role: 'admin' | 'landlord' | 'customer';
+  avatar?: string;
+  id_front?: string;
+  id_back?: string;
   fayda_fin?: string;
   cbe_bank_account?: string;
   telebirr_phone?: string;
   cbe_birr_phone?: string;
-  id_front?: string | null;
-  id_back?: string | null;
-  avatar?: string | null;
-  is_profile_complete?: boolean;
-  pending_changes?: any;
+  is_profile_complete: boolean;
+  // add other fields as needed
 }
 
 interface AuthContextType {
@@ -34,7 +33,6 @@ interface AuthContextType {
   setAppMode: (mode: 'demo' | 'api') => void;
 }
 
-// ---------- Context ----------
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const useAuth = (): AuthContextType => {
@@ -45,7 +43,6 @@ export const useAuth = (): AuthContextType => {
   return context;
 };
 
-// ---------- Provider ----------
 interface AuthProviderProps {
   children: ReactNode;
 }
@@ -56,47 +53,31 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [error, setError] = useState<string | null>(null);
   const [appMode, setAppMode] = useState<'demo' | 'api'>('demo');
 
-  // ---------- Load user ----------
+  // ---- Load user from token ----
   const loadUser = async () => {
     try {
       const token = await SecureStore.getItemAsync('access_token');
       if (token) {
-        console.log('[Auth] Token found, fetching user...');
         const userData = await api.getMe();
         setUser(userData);
-        console.log('[Auth] User loaded:', userData.display_name);
-      } else {
-        console.log('[Auth] No token found, user not logged in');
       }
     } catch (err: any) {
-      console.log('[Auth] Load user error:', err?.message || err);
+      console.log('Load user error:', err);
       // If token invalid, clear it
-      if (err?.response?.status === 401) {
+      if (err.response?.status === 401) {
         await SecureStore.deleteItemAsync('access_token');
         await SecureStore.deleteItemAsync('refresh_token');
       }
     } finally {
       setLoading(false);
-      console.log('[Auth] Loading finished');
     }
   };
 
-  // ---------- Mount ----------
   useEffect(() => {
     loadUser();
-
-    // Safety net: force loading to false after 5 seconds
-    const timeout = setTimeout(() => {
-      if (loading) {
-        console.warn('[Auth] Load timeout – forcing loading false');
-        setLoading(false);
-      }
-    }, 5000);
-
-    return () => clearTimeout(timeout);
   }, []);
 
-  // ---------- Login ----------
+  // ---- Login ----
   const login = async (credentials: { email: string; password: string }): Promise<User> => {
     setError(null);
     try {
@@ -106,13 +87,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setUser(user);
       return user;
     } catch (err: any) {
-      const msg = err?.message || 'Login failed';
-      setError(msg);
-      throw new Error(msg);
+      setError(err?.message || 'Login failed');
+      throw err;
     }
   };
 
-  // ---------- Register ----------
+  // ---- Register ----
   const register = async (payload: any): Promise<User> => {
     setError(null);
     try {
@@ -122,37 +102,33 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       setUser(user);
       return user;
     } catch (err: any) {
-      const msg = err?.message || 'Registration failed';
-      setError(msg);
-      throw new Error(msg);
+      setError(err?.message || 'Registration failed');
+      throw err;
     }
   };
 
-  // ---------- Logout ----------
+  // ---- Logout ----
   const logout = async () => {
     await SecureStore.deleteItemAsync('access_token');
     await SecureStore.deleteItemAsync('refresh_token');
     setUser(null);
   };
 
-  // ---------- Update profile ----------
-  const updateProfile = async (data: any): Promise<boolean> => {
-    setError(null);
-    try {
-      const updated = await api.updateProfile(data);
-      setUser(updated);
-      return true;
-    } catch (err: any) {
-      const msg = err?.message || 'Update failed';
-      setError(msg);
-      return false;
-    }
-  };
+ const updateProfile = async (data: any): Promise<boolean> => {
+  setError(null);
+  try {
+    await api.updateProfile(data);
+    // ✅ Re‑fetch user data
+    await loadUser();
+    return true;
+  } catch (err: any) {
+    setError(err?.message || 'Update failed');
+    return false;
+  }
+};
 
-  // ---------- Clear error ----------
   const clearError = () => setError(null);
 
-  // ---------- Render ----------
   return (
     <AuthContext.Provider
       value={{
