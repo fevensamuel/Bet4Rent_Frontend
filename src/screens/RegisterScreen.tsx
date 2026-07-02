@@ -11,17 +11,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  Alert,
 } from 'react-native';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { UserRole } from '../types';
 
-interface RegisterScreenProps {
-  onNavigateToLogin: () => void;
-}
-
-export default function RegisterScreen({ onNavigateToLogin }: RegisterScreenProps) {
+export default function RegisterScreen({ navigation }: any) {
   const { register, error, clearError, loading } = useAuth();
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -50,16 +45,25 @@ export default function RegisterScreen({ onNavigateToLogin }: RegisterScreenProp
         password,
         role,
       });
-      // Registration success – AuthContext will handle navigation.
+      
     } catch (err: any) {
-      // Handle duplicate email error
-      if (err.response?.data?.email) {
-        setFormError('An account with this email already exists. Please login.');
-      } else if (err.response?.data?.detail) {
-        setFormError(err.response.data.detail);
-      } else {
-        setFormError(err?.message || 'Registration failed. Please try again.');
+      // ✅ Parse backend error professionally
+      let errorMsg = 'Registration failed. Please try again.';
+      if (err.response?.data) {
+        const data = err.response.data;
+        if (data.email && Array.isArray(data.email)) {
+          errorMsg = 'An account with this email already exists. Please login.';
+        } else if (data.email) {
+          errorMsg = data.email;
+        } else if (data.detail) {
+          errorMsg = data.detail;
+        } else if (data.message) {
+          errorMsg = data.message;
+        } else if (data.error) {
+          errorMsg = data.error;
+        }
       }
+      setFormError(errorMsg);
     }
   };
 
@@ -204,53 +208,40 @@ export default function RegisterScreen({ onNavigateToLogin }: RegisterScreenProp
         {/* Login Link */}
         <View style={styles.footer}>
           <Text style={styles.footerText}>Already have an account? </Text>
-          <TouchableOpacity onPress={onNavigateToLogin}>
+          <TouchableOpacity onPress={() => navigation.navigate('Login')}>
             <Text style={styles.loginLink}>Sign In</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
-}
-
+} 
 
 const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#F5F7FA' },
   scrollContent: { flexGrow: 1, paddingVertical: 20, paddingHorizontal: 20 },
   header: { marginBottom: 30, alignItems: 'center' },
   logoContainer: { alignItems: 'center' },
   logo: { width: 56, height: 56, borderRadius: 14, backgroundColor: '#B59A7A', justifyContent: 'center', alignItems: 'center', marginBottom: 16 },
-  logoDark: { backgroundColor: '#8D765B' },
   title: { fontSize: 22, fontWeight: 'bold', color: '#1F2937', marginBottom: 4 },
-  titleDark: { color: '#F0F0F5' },
   subtitle: { fontSize: 12, color: '#9CA3AF' },
-  subtitleDark: { color: '#808090' },
   errorContainer: { backgroundColor: '#FEE2E2', borderRadius: 12, padding: 12, marginBottom: 24, borderLeftWidth: 4, borderLeftColor: '#E11D48' },
-  errorContainerDark: { backgroundColor: '#1A1A24', borderLeftColor: '#FB7185' },
   errorText: { color: '#DC2626', fontSize: 12, fontWeight: '600', marginTop: 4 },
-  errorTextDark: { color: '#FB7185' },
   formContainer: { marginBottom: 24 },
   inputGroup: { marginBottom: 16 },
   label: { fontSize: 9, fontWeight: 'bold', color: '#6B7280', textTransform: 'uppercase', marginBottom: 8, marginLeft: 4, letterSpacing: 0.5 },
-  labelDark: { color: '#B0B0C0' },
   inputWrapper: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#F3F4F6', borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 10, paddingHorizontal: 12 },
-  inputWrapperDark: { backgroundColor: '#1A1A24', borderColor: '#2A2A3A' },
   inputIcon: { marginRight: 8 },
   input: { flex: 1, paddingVertical: 12, fontSize: 13, fontWeight: '500', color: '#1F2937' },
-  inputDark: { color: '#F0F0F5' },
   roleButtons: { flexDirection: 'row', gap: 8 },
   roleButton: { flex: 1, paddingVertical: 12, paddingHorizontal: 16, borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 10, backgroundColor: '#F9FAFB', alignItems: 'center' },
-  roleButtonDark: { backgroundColor: '#14141C', borderColor: '#2A2A3A' },
   roleButtonActive: { backgroundColor: '#B59A7A', borderColor: '#B59A7A' },
   roleButtonText: { fontSize: 13, fontWeight: '600', color: '#6B7280' },
-  roleButtonTextDark: { color: '#B0B0C0' },
   roleButtonTextActive: { color: 'white' },
-  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 20 },
-  footerText: { fontSize: 12, color: '#6B7280' },
-  footerTextDark: { color: '#B0B0C0' },
-  loginLink: { fontSize: 12, fontWeight: 'bold', color: '#B59A7A' },
-  loginLinkDark: { color: '#C4A882' },
-  submitButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: '#B59A7A', paddingVertical: 14, borderRadius: 10 },
-  submitButtonDark: { backgroundColor: '#8D765B' },
+  submitButton: { backgroundColor: '#B59A7A', paddingVertical: 12, borderRadius: 10, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 24 },
   submitButtonDisabled: { opacity: 0.5 },
   submitButtonText: { color: 'white', fontSize: 14, fontWeight: 'bold', marginLeft: 8 },
+  footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 20 },
+  footerText: { fontSize: 12, color: '#6B7280' },
+  loginLink: { fontSize: 12, fontWeight: 'bold', color: '#B59A7A' },
 });

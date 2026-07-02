@@ -165,9 +165,8 @@ export default function HomeScreen({ navigation }: any) {
       </View>
 
       {/* Category chips – consistent, bigger, visible */}
-      // Inside HomeScreen, replace the ScrollView of chips with:
-<View style={styles.categoryContainer}>
-  {CATEGORIES.map((cat) => {
+      <View style={styles.categoryContainer}>
+        {CATEGORIES.map((cat) => {
     const isSelected = (filters.category || '') === cat || (cat === 'All' && !filters.category);
     return (
       <TouchableOpacity

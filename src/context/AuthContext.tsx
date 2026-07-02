@@ -17,7 +17,6 @@ interface User {
   telebirr_phone?: string;
   cbe_birr_phone?: string;
   is_profile_complete: boolean;
-  // add other fields as needed
 }
 
 interface AuthContextType {
@@ -29,6 +28,7 @@ interface AuthContextType {
   register: (payload: any) => Promise<User>;
   logout: () => Promise<void>;
   updateProfile: (data: any) => Promise<boolean>;
+  refreshUser: () => Promise<void>;
   clearError: () => void;
   setAppMode: (mode: 'demo' | 'api') => void;
 }
@@ -37,23 +37,16 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  if (!context) throw new Error('useAuth must be used within AuthProvider');
   return context;
 };
 
-interface AuthProviderProps {
-  children: ReactNode;
-}
-
-export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
+export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [appMode, setAppMode] = useState<'demo' | 'api'>('demo');
 
-  // ---- Load user from token ----
   const loadUser = async () => {
     try {
       const token = await SecureStore.getItemAsync('access_token');
@@ -63,7 +56,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       }
     } catch (err: any) {
       console.log('Load user error:', err);
-      // If token invalid, clear it
       if (err.response?.status === 401) {
         await SecureStore.deleteItemAsync('access_token');
         await SecureStore.deleteItemAsync('refresh_token');
@@ -73,12 +65,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  useEffect(() => {
-    loadUser();
-  }, []);
+  useEffect(() => { loadUser(); }, []);
 
-  // ---- Login ----
-  const login = async (credentials: { email: string; password: string }): Promise<User> => {
+  const login = async (credentials: { email: string; password: string }) => {
     setError(null);
     try {
       const { user, access, refresh } = await api.login(credentials);
@@ -92,8 +81,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  // ---- Register ----
-  const register = async (payload: any): Promise<User> => {
+  const register = async (payload: any) => {
     setError(null);
     try {
       const { user, access, refresh } = await api.register(payload);
@@ -107,25 +95,27 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
-  // ---- Logout ----
   const logout = async () => {
     await SecureStore.deleteItemAsync('access_token');
     await SecureStore.deleteItemAsync('refresh_token');
     setUser(null);
   };
 
- const updateProfile = async (data: any): Promise<boolean> => {
-  setError(null);
-  try {
-    await api.updateProfile(data);
-    // ✅ Re‑fetch user data
+  const updateProfile = async (data: any): Promise<boolean> => {
+    setError(null);
+    try {
+      await api.updateProfile(data);
+      await loadUser();
+      return true;
+    } catch (err: any) {
+      setError(err?.message || 'Update failed');
+      return false;
+    }
+  };
+
+  const refreshUser = async () => {
     await loadUser();
-    return true;
-  } catch (err: any) {
-    setError(err?.message || 'Update failed');
-    return false;
-  }
-};
+  };
 
   const clearError = () => setError(null);
 
@@ -140,6 +130,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         register,
         logout,
         updateProfile,
+        refreshUser,
         clearError,
         setAppMode,
       }}

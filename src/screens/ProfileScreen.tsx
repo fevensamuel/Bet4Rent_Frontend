@@ -77,7 +77,7 @@ export default function ProfileScreen({
 }: ProfileScreenProps) {
   const navigation = useNavigation();
   const { isDarkMode, toggleDarkMode } = useTheme();
-  const { user, logout, updateProfile, loading, error } = useAuth();
+  const { user, logout, updateProfile, refreshUser, loading, error } = useAuth();
 
   // ---- Profile edit state ----
   const [editing, setEditing] = useState(false);
@@ -93,7 +93,7 @@ export default function ProfileScreen({
   const [avatarUrl, setAvatarUrl] = useState<string | null>(user?.avatar || null);
   const [uploading, setUploading] = useState<'front' | 'back' | 'avatar' | null>(null);
 
-  // ---- Password visibility toggles ----
+  // ---- Password toggles ----
   const [showOldPassword, setShowOldPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
 
@@ -182,6 +182,7 @@ export default function ProfileScreen({
         } as any);
         const response = await api.uploadAvatar(formData);
         setAvatarUrl(response.avatar);
+        await refreshUser();
         setSuccessMsg('Avatar updated!');
       } catch (err: any) {
         showCustomAlert('Upload Error', err?.message || 'Failed to upload avatar.', [{ text: 'OK' }]);
@@ -191,7 +192,7 @@ export default function ProfileScreen({
     }
   };
 
-  // ---- ID Document picker (no crop) ----
+  // ---- ID Document picker (tappable preview) ----
   const pickIDDocument = async (side: 'front' | 'back') => {
     const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (status !== 'granted') {
@@ -209,18 +210,16 @@ export default function ProfileScreen({
         const formData = new FormData();
         const uriParts = result.assets[0].uri.split('.');
         const ext = uriParts[uriParts.length - 1];
-        const fieldName = side === 'front' ? 'id_front' : 'id_back';
-        formData.append(fieldName, {
+        formData.append('id_document', {
           uri: result.assets[0].uri,
-          name: `${fieldName}.${ext}`,
+          name: `id_${side}.${ext}`,
           type: `image/${ext}`,
         } as any);
+        formData.append('side', side);
         const response = await api.uploadIDDocument(formData);
-        if (side === 'front') {
-          setIdFrontUrl(response.id_front || response.url || response.id_document);
-        } else {
-          setIdBackUrl(response.id_back || response.url || response.id_document);
-        }
+        if (side === 'front') setIdFrontUrl(response.id_front);
+        else setIdBackUrl(response.id_back);
+        await refreshUser();
         setSuccessMsg(`${side} ID uploaded!`);
       } catch (err: any) {
         showCustomAlert('Upload Error', err?.message || 'Failed to upload ID.', [{ text: 'OK' }]);
@@ -230,20 +229,22 @@ export default function ProfileScreen({
     }
   };
 
-  // ---- Update profile ----
+  // ---- Update profile (text fields only) ----
+  const handleTelebirrPhoneChange = (value: string) => {
+    setTelebirrPhone(value);
+    setCbeBirrPhone(value);
+  };
+
   const handleUpdate = async () => {
     setSuccessMsg(null);
-    const payload: any = {
-      display_name: displayName,
-      phone,
-      fayda_fin: faydaFin,
-      cbe_bank_account: cbeBankAccount,
-      telebirr_phone: telebirrPhone,
-      cbe_birr_phone: cbeBirrPhone,
-    };
-    if (idFrontUrl) payload.id_front = idFrontUrl;
-    if (idBackUrl) payload.id_back = idBackUrl;
-    if (avatarUrl) payload.avatar = avatarUrl;
+    // ✅ Only send non‑empty values to avoid 400
+    const payload: any = {};
+    if (displayName) payload.display_name = displayName;
+    if (phone) payload.phone = phone;
+    if (faydaFin) payload.fayda_fin = faydaFin;
+    if (cbeBankAccount) payload.cbe_bank_account = cbeBankAccount;
+    if (telebirrPhone) payload.telebirr_phone = telebirrPhone;
+    if (cbeBirrPhone) payload.cbe_birr_phone = cbeBirrPhone;
 
     try {
       const success = await updateProfile(payload);
@@ -252,7 +253,16 @@ export default function ProfileScreen({
         setEditing(false);
       }
     } catch (err: any) {
-      showCustomAlert('Update Error', err?.message || 'Failed to update profile.', [{ text: 'OK' }]);
+      let errorMsg = 'Update failed. Please try again.';
+      if (err.response?.data) {
+        const data = err.response.data;
+        if (typeof data === 'object') {
+          const errors = Object.values(data).flat();
+          if (errors.length > 0) errorMsg = errors.join('\n');
+          else errorMsg = data.detail || data.message || data.error || 'Validation error';
+        } else if (typeof data === 'string') errorMsg = data;
+      } else if (err.message) errorMsg = err.message;
+      showCustomAlert('Update Error', errorMsg, [{ text: 'OK' }]);
     }
   };
 
@@ -288,7 +298,7 @@ export default function ProfileScreen({
     );
   };
 
-  // ---- Upgrade to Landlord and Post ----
+  // ---- Upgrade to Landlord ----
   const handleUpgradeAndPost = async () => {
     try {
       const success = await updateProfile({ role: 'landlord' });
@@ -523,11 +533,18 @@ export default function ProfileScreen({
 
               <Text style={[styles.label, isDarkMode && styles.labelDark]}>UPLOAD YOUR ID OR DRIVING LISCENCE</Text>
               <View style={styles.idRow}>
+                {/* FRONT SIDE */}
                 <View style={styles.idColumn}>
                   <Text style={[styles.idSideLabel, isDarkMode && styles.idSideLabelDark]}>FRONT SIDE</Text>
                   {idFrontUrl ? (
                     <View style={styles.idReadyBox}>
-                      <Image source={{ uri: idFrontUrl }} style={styles.idThumb} />
+                      <TouchableOpacity
+                        style={{ width: '100%', height: '100%' }}
+                        onPress={() => pickIDDocument('front')}
+                        activeOpacity={0.7}
+                      >
+                        <Image source={{ uri: idFrontUrl }} style={styles.idThumb} />
+                      </TouchableOpacity>
                       <View style={styles.idStatusBadge}>
                         <Text style={styles.idStatusText}>READY</Text>
                       </View>
@@ -536,16 +553,32 @@ export default function ProfileScreen({
                       </TouchableOpacity>
                     </View>
                   ) : (
-                    <TouchableOpacity style={[styles.idPicker, isDarkMode && styles.idPickerDark]} onPress={() => pickIDDocument('front')} disabled={uploading === 'front'}>
-                      {uploading === 'front' ? <ActivityIndicator size="small" color="#B59A7A" /> : <Text style={[styles.idPickerText, isDarkMode && styles.idPickerTextDark]}>ID Front</Text>}
+                    <TouchableOpacity
+                      style={[styles.idPicker, isDarkMode && styles.idPickerDark]}
+                      onPress={() => pickIDDocument('front')}
+                      disabled={uploading === 'front'}
+                    >
+                      {uploading === 'front' ? (
+                        <ActivityIndicator size="small" color="#B59A7A" />
+                      ) : (
+                        <Text style={[styles.idPickerText, isDarkMode && styles.idPickerTextDark]}>ID Front</Text>
+                      )}
                     </TouchableOpacity>
                   )}
                 </View>
+
+                {/* BACK SIDE */}
                 <View style={styles.idColumn}>
                   <Text style={[styles.idSideLabel, isDarkMode && styles.idSideLabelDark]}>BACK SIDE</Text>
                   {idBackUrl ? (
                     <View style={styles.idReadyBox}>
-                      <Image source={{ uri: idBackUrl }} style={styles.idThumb} />
+                      <TouchableOpacity
+                        style={{ width: '100%', height: '100%' }}
+                        onPress={() => pickIDDocument('back')}
+                        activeOpacity={0.7}
+                      >
+                        <Image source={{ uri: idBackUrl }} style={styles.idThumb} />
+                      </TouchableOpacity>
                       <View style={styles.idStatusBadge}>
                         <Text style={styles.idStatusText}>READY</Text>
                       </View>
@@ -554,8 +587,16 @@ export default function ProfileScreen({
                       </TouchableOpacity>
                     </View>
                   ) : (
-                    <TouchableOpacity style={[styles.idPicker, isDarkMode && styles.idPickerDark]} onPress={() => pickIDDocument('back')} disabled={uploading === 'back'}>
-                      {uploading === 'back' ? <ActivityIndicator size="small" color="#B59A7A" /> : <Text style={[styles.idPickerText, isDarkMode && styles.idPickerTextDark]}>ID Back</Text>}
+                    <TouchableOpacity
+                      style={[styles.idPicker, isDarkMode && styles.idPickerDark]}
+                      onPress={() => pickIDDocument('back')}
+                      disabled={uploading === 'back'}
+                    >
+                      {uploading === 'back' ? (
+                        <ActivityIndicator size="small" color="#B59A7A" />
+                      ) : (
+                        <Text style={[styles.idPickerText, isDarkMode && styles.idPickerTextDark]}>ID Back</Text>
+                      )}
                     </TouchableOpacity>
                   )}
                 </View>
@@ -573,7 +614,7 @@ export default function ProfileScreen({
               <TextInput
                 style={[styles.input, isDarkMode && styles.inputDark]}
                 value={telebirrPhone}
-                onChangeText={setTelebirrPhone}
+                onChangeText={handleTelebirrPhoneChange}
                 keyboardType="phone-pad"
                 placeholderTextColor={isDarkMode ? '#808090' : '#9CA3AF'}
               />

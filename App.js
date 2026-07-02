@@ -32,8 +32,10 @@ const Tab = createBottomTabNavigator();
 
 function MainTabs() {
   const { user } = useAuth();
-  const { isDarkMode, toggleDarkMode } = useTheme();
-  const isLandlord = user?.role === 'landlord';
+  const { isDarkMode } = useTheme();
+  const tabBarBackgroundColor = isDarkMode ? '#14141C' : '#FFFFFF';
+  const tabBarBorderColor = isDarkMode ? '#2A2A3A' : '#E5E7EB';
+  const tabBarInactiveColor = isDarkMode ? '#808090' : '#9CA3AF';
 
   return (
     <Tab.Navigator
@@ -48,16 +50,20 @@ function MainTabs() {
           return <Ionicons name={iconName} size={size} color={color} />;
         },
         tabBarActiveTintColor: '#B59A7A',
-        tabBarInactiveTintColor: '#9CA3AF',
+        tabBarInactiveTintColor: tabBarInactiveColor,
         headerShown: false,
         tabBarStyle: {
           paddingBottom: 10,
           height: 70,
-          backgroundColor: '#FFFFFF',
+          backgroundColor: tabBarBackgroundColor,
           borderTopWidth: 1,
-          borderTopColor: '#E5E7EB',
+          borderTopColor: tabBarBorderColor,
         },
-        tabBarLabelStyle: { fontSize: 10, fontWeight: '600' },
+        tabBarLabelStyle: {
+          fontSize: 10,
+          fontWeight: '600',
+          color: isDarkMode ? '#F0F0F5' : '#111827',
+        },
       })}
     >
       <Tab.Screen name="Home" component={HomeScreen} />

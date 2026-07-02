@@ -14,6 +14,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../context/AuthContext';
+import { api } from '../services/api';
 
 interface ProfileCompletionScreenProps {
   onBack?: () => void;
@@ -37,34 +38,56 @@ export default function ProfileCompletionScreen({
   const [termsChecked, setTermsChecked] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [uploading, setUploading] = useState<'front' | 'back' | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   useEffect(() => {
     if (user?.id_front) setIdFrontUrl(user.id_front);
     if (user?.id_back) setIdBackUrl(user.id_back);
   }, [user]);
 
-  // ---- ID picker (golden, no crop) ----
-  const pickIDDocument = async (side: 'front' | 'back') => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (status !== 'granted') {
-      Alert.alert('Permission required', 'Camera roll access needed.');
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: false,
-      quality: 0.7,
-    });
-    if (!result.canceled && result.assets[0].uri) {
-      setUploading(side);
-      // Simulate upload (or real upload – here we just set the URI)
-      setTimeout(() => {
-        if (side === 'front') setIdFrontUrl(result.assets[0].uri);
-        else setIdBackUrl(result.assets[0].uri);
-        setUploading(null);
-      }, 800);
-    }
+  const handleTelebirrChange = (value: string) => {
+    setTelebirrPhone(value);
+    setCbeBirrPhone(value);
   };
+
+  // ---- ID picker (golden, no crop) ----
+ const pickIDDocument = async (side: 'front' | 'back') => {
+  const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (status !== 'granted') {
+    Alert.alert('Permission required', 'Camera roll access needed.');
+    return;
+  }
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    allowsEditing: false,
+    quality: 0.7,
+  });
+  if (!result.canceled && result.assets[0].uri) {
+    setUploading(side);
+    try {
+      const formData = new FormData();
+      const uriParts = result.assets[0].uri.split('.');
+      const ext = uriParts[uriParts.length - 1];
+      formData.append('id_document', {
+        uri: result.assets[0].uri,
+        name: `id_${side}.${ext}`,
+        type: `image/${ext}`,
+      } as any);
+      formData.append('side', side);
+      const response = await api.uploadIDDocument(formData);
+      if (side === 'front') {
+        setIdFrontUrl(response.id_front);
+      } else {
+        setIdBackUrl(response.id_back);
+      }
+      setSuccessMsg('ID uploaded');
+    } catch (err) {
+      Alert.alert('Upload Error', 'Failed to upload ID.');
+    } finally {
+      setUploading(null);
+    }
+  }
+};
 
   // ---- Camera (optional, golden logic) ----
   const takePhoto = async (side: 'front' | 'back') => {
@@ -229,12 +252,12 @@ export default function ProfileCompletionScreen({
             placeholder="+251 912 345 678"
             placeholderTextColor="#9CA3AF"
             value={telebirrPhone}
-            onChangeText={setTelebirrPhone}
+            onChangeText={handleTelebirrChange}
             keyboardType="phone-pad"
           />
 
           {/* CBE Birr */}
-          <Text style={styles.label}>CBE BIRR PHONE NUMBER</Text>
+          <Text style={styles.label}>CBE BIRR PHONE NUMBER (Same as Telebirr)</Text>
           <View style={styles.cbeBirrRow}>
             <TextInput
               style={[styles.input, { flex: 1, marginBottom: 0 }]}
@@ -245,7 +268,7 @@ export default function ProfileCompletionScreen({
               keyboardType="phone-pad"
             />
             <TouchableOpacity style={styles.sameAsButton} onPress={() => setCbeBirrPhone(telebirrPhone)}>
-              <Text style={styles.sameAsButtonText}>Same as Telebirr</Text>
+              {/* <Text style={styles.sameAsButtonText}>Same as Telebirr</Text> */}
             </TouchableOpacity>
           </View>
         </View>
@@ -272,7 +295,7 @@ export default function ProfileCompletionScreen({
         </View>
 
         <TouchableOpacity style={styles.submitButton} onPress={handleSubmit} disabled={loading}>
-          <Feather name="shield-check" size={16} color="#FFFFFF" />
+          <Feather name="shield" size={16} color="#FFFFFF" />
           <Text style={styles.submitButtonText}>
             {loading ? 'Submitting Verification...' : 'Verify & Submit Profile KYC →'}
           </Text>
@@ -282,9 +305,7 @@ export default function ProfileCompletionScreen({
   );
 }
 
-// ============================================================
-// STYLES – matching the ProfileScreen design
-// ============================================================
+// STYLES 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#FAF9F6' },
   header: {
